@@ -62,6 +62,9 @@
 <!-- CINEMA -->
 <div id="bars" aria-hidden="true"><i class="bar top"></i><i class="bar bottom"></i></div>
 <div id="card" aria-live="polite"><p class="card-num"></p><h2 class="card-title"></h2></div>
+<div id="still" aria-hidden="true"><img alt=""></div>
+<div id="lurker" aria-hidden="true"></div>
+<div id="subframe" aria-hidden="true"></div>
 <div id="insert"></div>
 <div id="sub" aria-live="polite"></div>
 <div id="choices"></div>
@@ -84,26 +87,7 @@
 
 <!-- JUMP SCARE -->
 <div id="scare" aria-hidden="true">
-  <svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMid meet">
-    <defs>
-      <filter id="warp"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="34"/></filter>
-      <radialGradient id="skin" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#f1ece2"/><stop offset=".55" stop-color="#a69e92"/><stop offset=".85" stop-color="#3a302c"/><stop offset="1" stop-color="#000"/></radialGradient>
-      <radialGradient id="sock" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000"/><stop offset=".72" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-    </defs>
-    <rect width="400" height="500" fill="#000"/>
-    <g filter="url(#warp)">
-      <ellipse cx="200" cy="245" rx="132" ry="195" fill="url(#skin)"/>
-      <path d="M70 120 C 90 30 310 30 330 120 C 345 220 330 330 360 500 L 300 500 C 300 380 310 260 280 170 C 250 120 150 120 120 170 C 90 260 100 380 100 500 L 40 500 C 70 330 55 220 70 120Z" fill="#050303"/>
-      <ellipse cx="148" cy="215" rx="40" ry="52" fill="url(#sock)"/>
-      <ellipse cx="252" cy="215" rx="40" ry="52" fill="url(#sock)"/>
-      <circle cx="152" cy="222" r="4.5" fill="#fff4e0"/>
-      <circle cx="248" cy="222" r="4.5" fill="#fff4e0"/>
-      <path d="M195 260 L 186 300 L 214 300Z" fill="#1d1513"/>
-      <ellipse cx="200" cy="375" rx="48" ry="92" fill="#000"/>
-      <path d="M160 330 L170 350 L178 332 L188 352 L198 330 L208 352 L218 332 L228 350 L240 330" stroke="#d9d0c0" stroke-width="5" fill="none"/>
-      <path d="M120 140 L 150 190 L 140 240 M 280 300 L 300 360 M 110 300 L 135 330" stroke="#5a0000" stroke-width="3" fill="none"/>
-    </g>
-  </svg>
+  <img class="face" src="assets/img/lady.jpg" alt="">
 </div>
 
 <main id="main">
@@ -240,7 +224,7 @@
     <p class="line">In every one, at the very back, stands a tall pale woman that nobody remembers.</p>
     <p class="line">Year after year, she stands a little closer to the camera.</p>
     <p class="line" data-fx="lastphoto">In the last photograph, taken the day Agnes died, there is no family at all.</p>
-    <p class="line big">Only <span class="red">her face</span>. Filling the frame. Smiling.</p>
+    <p class="line big" data-fx="herface">Only <span class="red">her face</span>. Filling the frame. Smiling.</p>
   </div>
 </section>
 
@@ -321,6 +305,7 @@
 <!-- ============ FINALE ============ -->
 <section class="finale" id="finale" data-label="THE END?">
   <div class="poster" id="poster">
+    <img class="poster-img" src="assets/img/lady.jpg" alt="">
     <svg class="poster-art" viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
         <radialGradient id="pglow" cx="50%" cy="46%" r="40%"><stop offset="0" stop-color="#5a1a12"/><stop offset=".5" stop-color="#1a0606"/><stop offset="1" stop-color="#000"/></radialGradient>

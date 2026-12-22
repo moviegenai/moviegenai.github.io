@@ -267,9 +267,9 @@ body.locked .hud { opacity: 0; pointer-events: none; }
   display: grid; place-items: center; overflow: hidden;
   opacity: 0; visibility: hidden; pointer-events: none;
 }
-#scare svg { width: min(100vw, 82vh); height: auto; transform: scale(.3); }
+#scare .face { width: 100vw; height: 100vh; object-fit: cover; object-position: 50% 22%; transform: scale(.3); filter: contrast(1.35) brightness(1.1) saturate(.4); }
 #scare.show { opacity: 1; visibility: visible; animation: scareFlick 1s steps(1) forwards; }
-#scare.show svg { animation: scareZoom 1s cubic-bezier(.1, 1.8, .3, 1) forwards; }
+#scare.show .face { animation: scareZoom 1s cubic-bezier(.1, 1.8, .3, 1) forwards; }
 @keyframes scareZoom {
   0% { transform: scale(.4) rotate(-4deg); }
   14% { transform: scale(1.5) rotate(3deg); }
@@ -697,3 +697,47 @@ body.blackout #sub { opacity: .9; }
 #card.rating .card-title { font-size: 1rem; letter-spacing: .1em; text-shadow: none; border: 1px solid rgba(233,225,211,.4); padding: 1.4rem 2rem; display: flex; align-items: center; gap: 1.6rem; text-align: left; }
 #card.rating .r { font-size: 4.5rem; line-height: 1; color: var(--blood2); font-weight: 900; border-right: 1px solid rgba(233,225,211,.3); padding-right: 1.6rem; }
 #card.rating small { font-family: 'Special Elite', monospace; font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; color: var(--bone); line-height: 1.8; font-weight: 400; }
+
+/* ---------------- PHOTOGRAPHIC STILLS ---------------- */
+#still { position: fixed; inset: 0; z-index: 4; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity 3s ease, visibility 3s; background: #000; }
+#still.show { opacity: 1; visibility: visible; }
+#still img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  object-position: var(--pos, 50% 40%);
+  filter: grayscale(.35) contrast(1.15) brightness(.72) sepia(.15);
+  transform: scale(1.04); transform-origin: var(--origin, 50% 50%);
+}
+#still.show img { animation: kenburns var(--kb, 22s) cubic-bezier(.3, 0, .6, 1) forwards; }
+@keyframes kenburns { to { transform: scale(var(--zoom, 1.35)) translate(var(--dx, 0), var(--dy, 0)); } }
+#still::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0,0,0,.85) 100%), linear-gradient(180deg, rgba(0,0,0,.5), transparent 25%, transparent 70%, rgba(0,0,0,.7)); }
+#still.lady img { filter: grayscale(.6) contrast(1.3) brightness(.85); }
+#still.lady.show img { animation-duration: 14s; }
+.poster-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; filter: grayscale(.4) contrast(1.2) brightness(.75); }
+.poster-art { display: none; }
+.poster::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(0,0,0,.2), transparent 30%, rgba(0,0,0,.6) 60%, #000 85%); }
+.poster-text { z-index: 2; }
+
+/* ---------------- TRAPS ---------------- */
+#lurker {
+  position: fixed; z-index: 4; aspect-ratio: 3 / 4; pointer-events: none; opacity: 0;
+  background: url(../assets/img/lady.jpg) 50% 18% / 230% auto no-repeat;
+  filter: grayscale(.7) contrast(1.3) brightness(.9);
+  -webkit-mask: radial-gradient(ellipse 45% 50% at 50% 45%, #000 40%, transparent 72%);
+          mask: radial-gradient(ellipse 45% 50% at 50% 45%, #000 40%, transparent 72%);
+  transition: opacity 2.5s ease, transform 8s ease;
+}
+#lurker.on { opacity: .85; }
+#lurker.left { transform: translateX(-30%) rotate(8deg); }
+#lurker.right { transform: translateX(30%) rotate(-8deg); }
+#lurker.on.seen.left { transform: translateX(-10%) rotate(14deg) scale(1.1); transition: transform .6s ease, opacity .3s; }
+#lurker.on.seen.right { transform: translateX(10%) rotate(-14deg) scale(1.1); transition: transform .6s ease, opacity .3s; }
+#subframe {
+  position: fixed; inset: 0; z-index: 89; pointer-events: none; opacity: 0;
+  background: #000 url(../assets/img/lady.jpg) 50% 22% / cover no-repeat;
+  filter: invert(1) contrast(2) grayscale(1);
+}
+#subframe.on { animation: subframe .14s steps(1) forwards; }
+@keyframes subframe { 0% { opacity: .9; } 50% { opacity: .6; filter: contrast(2.5) grayscale(1); } 100% { opacity: 0; } }
+body.pausetrap #card { background: radial-gradient(ellipse, rgba(0,0,0,.2), rgba(0,0,0,.85) 80%); }
+body.pausetrap #card::after { content: 'she doesn\'t pause.'; }
+#still.lady { z-index: 6; }

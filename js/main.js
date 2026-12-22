@@ -244,7 +244,7 @@ async function run(from) {
     state.phase = 'film';
     for (let ci = from; ci < N; ci++) {
       if (my !== token) return;
-      clearInsert(); hideSub();
+      clearInsert(); hideSub(); hideStill();
       state.filmTarget = ci / N;
       await titleCard(CHAPTERS[ci]);
       const beats = CHAPTERS[ci].beats;
@@ -259,7 +259,7 @@ async function run(from) {
 }
 
 function resetStage(from) {
-  clearInsert(); hideSub();
+  clearInsert(); hideSub(); hideStill(); body.classList.remove('pausetrap');
   choicesEl.classList.remove('show'); choicesEl.innerHTML = '';
   cardEl.classList.remove('show', 'ident', 'rating');
   $('.hero').style.opacity = '';
@@ -320,7 +320,10 @@ function typeText(el, speed = 46) {
 
 const FX = {
   note(el) { typeText($('[data-type]', el)); },
-  hum() { audio.hum(true); },
+  hum() {
+    audio.hum(true);
+    showStill('mira', { pos: '45% 45%', origin: '40% 48%', zoom: 1.55, dx: '4%', kb: '26s' });
+  },
   dead() { audio.stinger(); scene?.flicker(1000); },
   knock() {},
   async knockAfter() {
@@ -444,9 +447,46 @@ const FX = {
     setTimeout(() => scene?.flicker(1400), 900);
     setTimeout(() => whisper('She is right behind you.', 3000), 3200);
   },
+  async knowsAfter() {
+    // final shot: her face slowly fills the screen… then she lunges
+    hideSub(); clearInsert();
+    showStill('lady', { pos: '50% 20%', origin: '50% 24%', zoom: 1.9, kb: '14s' });
+    audio.stinger();
+    await hold(5200);
+    showSub(`Goodnight, <span class="red">${name().replace(/[<>&]/g, '')}</span>.`, true);
+    await hold(3400);
+    hideSub();
+    jumpScare();
+    await hold(1600);
+    hideStill();
+    await hold(1200);
+  },
+  herface() {
+    showStill('lady', { pos: '50% 18%', origin: '50% 22%', zoom: 1.5, kb: '12s' });
+    setTimeout(() => { audio.stinger(); subliminal(); }, 1400);
+  },
+  freezeAfter() {},
 };
 
-const AFTER = { knock: FX.knockAfter, feet: FX.feetAfter, past: FX.pastAfter };
+// a photographic shot that fills the screen behind the subtitles
+const stillEl = $('#still');
+const STILLS = { mira: 'assets/img/mira-window.jpg', lady: 'assets/img/lady.jpg' };
+function showStill(key, o = {}) {
+  const img = $('img', stillEl);
+  stillEl.classList.remove('show');
+  stillEl.className = key;
+  img.src = STILLS[key];
+  stillEl.style.setProperty('--pos', o.pos || '50% 40%');
+  stillEl.style.setProperty('--origin', o.origin || '50% 50%');
+  stillEl.style.setProperty('--zoom', o.zoom || 1.3);
+  stillEl.style.setProperty('--kb', o.kb || '22s');
+  stillEl.style.setProperty('--dx', o.dx || '0');
+  void stillEl.offsetWidth;
+  stillEl.classList.add('show');
+}
+function hideStill() { stillEl.classList.remove('show'); }
+
+const AFTER = { knock: FX.knockAfter, feet: FX.feetAfter, past: FX.pastAfter, knows: FX.knowsAfter };
 
 /* ---------- polaroids ---------- */
 function lady(x, y, s) {
@@ -471,12 +511,7 @@ function photo(i) {
   if (i === 1) return bg + lady(150, 140, 0.55) + fam;
   if (i === 2) return bg + fam + lady(128, 210, 1.05);
   return `<rect width="200" height="200" fill="#0e0c0a"/>
-    <ellipse cx="100" cy="112" rx="70" ry="98" fill="#e6dfd2"/>
-    <path d="M28 70 C 30 0 170 0 172 70 C 178 130 176 170 190 200 L 160 200 C 158 150 160 110 150 80 C 140 50 60 50 50 80 C 40 110 42 150 40 200 L 10 200 C 24 170 22 130 28 70Z" fill="#0a0908"/>
-    <ellipse cx="76" cy="104" rx="15" ry="20" fill="#000"/><ellipse cx="124" cy="104" rx="15" ry="20" fill="#000"/>
-    <circle cx="78" cy="108" r="2.2" fill="#fff"/><circle cx="122" cy="108" r="2.2" fill="#fff"/>
-    <path d="M62 152 Q 100 186 138 152 Q 100 170 62 152Z" fill="#000"/>
-    <path d="M70 156 l5 6 l5 -5 l5 7 l5 -6 l5 7 l5 -6 l5 7 l5 -6 l5 6 l5 -5 l5 5" stroke="#d6cdbc" stroke-width="1.6" fill="none"/>`;
+    <image href="assets/img/lady.jpg" x="-170" y="-70" width="540" height="667" preserveAspectRatio="xMidYMid slice"/>`;
 }
 const captions = ['Summer, 1961', 'Christmas, 1979', "Agnes' 70th, 1998", 'no date'];
 const backs = ['who is the lady at the back?', 'she is closer. nobody saw her.', 'Agnes circled her face. Then scratched it out.', 'WHO TOOK THIS PHOTO?'];
@@ -486,7 +521,7 @@ $('#photos').innerHTML = captions.map((c, i) =>
 $$('.polaroid').forEach(p => p.addEventListener('click', () => {
   p.classList.toggle('flip');
   audio.scratch(0.15);
-  if (p.classList.contains('last') && p.classList.contains('flip')) { audio.stinger(); scene?.flicker(600); }
+  if (p.classList.contains('last') && p.classList.contains('flip') && !p.dataset.trapped) { p.dataset.trapped = '1'; setTimeout(jumpScare, 700); }
 }));
 
 /* ---------- tally marks ---------- */
@@ -694,10 +729,87 @@ function setPaused(p) {
   ppBtn.textContent = p ? '▶' : '❚❚';
   ppBtn.setAttribute('aria-label', p ? 'Play' : 'Pause');
   if ('speechSynthesis' in window) p ? speechSynthesis.pause() : speechSynthesis.resume();
-  if (p) setTimeout(() => { if (state.paused) whisper('Why did you stop?', 3000); }, 4000);
+  clearTimeout(pauseTrap);
+  if (p) {
+    setTimeout(() => { if (state.paused) whisper('Why did you stop?', 3000); }, 4000);
+    // TRAP: stay paused and she fades in behind the pause screen
+    pauseTrap = setTimeout(() => {
+      if (!state.paused || state.phase !== 'film') return;
+      showStill('lady', { pos: '50% 20%', origin: '50% 24%', zoom: 1.25, kb: '30s' });
+      body.classList.add('pausetrap');
+      audio.hum(true);
+    }, 9000);
+  } else if (body.classList.contains('pausetrap')) {
+    body.classList.remove('pausetrap');
+    hideStill();
+    audio.hum(false);
+    jumpScare();
+  }
 }
+let pauseTrap = 0;
 ppBtn.addEventListener('click', () => setPaused(!state.paused));
-$('#skip').addEventListener('click', () => { skipFlag = true; if ('speechSynthesis' in window) speechSynthesis.cancel(); });
+// TRAP: skip too fast and she makes you pay
+let skips = [];
+$('#skip').addEventListener('click', () => {
+  skipFlag = true;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  const now = performance.now();
+  skips = skips.filter(t => now - t < 6000).concat(now);
+  if (skips.length >= 4 && state.phase === 'film') {
+    skips = [];
+    jumpScare();
+    setTimeout(() => whisper("Stop rushing. She likes slow readers.", 3200), 1100);
+  }
+});
+
+/* =========================================================
+   HIDDEN TRAPS
+   ========================================================= */
+// subliminal single frames of her face
+function subliminal() {
+  if (reduceMotion) return;
+  const s = $('#subframe');
+  s.classList.remove('on'); void s.offsetWidth; s.classList.add('on');
+  audio.boom(undefined, 0.35);
+}
+(function subliminalLoop() {
+  setTimeout(() => {
+    if (state.phase === 'film' && !state.paused && !document.hidden && Math.random() < 0.55) subliminal();
+    subliminalLoop();
+  }, rand(25000, 50000));
+})();
+
+// lurkers: her face waits in the dark at the edge of the frame.
+// you only see it in your flashlight — hold the light on her and she lunges.
+const lurker = $('#lurker');
+const lurk = { active: false, x: 0, y: 0, lit: 0, count: 0 };
+function spawnLurker() {
+  if (lurk.active || state.phase !== 'film' || state.paused || state.blackout || lurk.count >= 5) return;
+  lurk.active = true; lurk.lit = 0; lurk.count++;
+  const side = Math.random() < 0.5 ? 'left' : 'right';
+  const w = Math.min(260, innerWidth * 0.22);
+  lurk.x = side === 'left' ? w * 0.35 : innerWidth - w * 0.35;
+  lurk.y = rand(innerHeight * 0.2, innerHeight * 0.6);
+  lurker.style.width = w + 'px';
+  lurker.style.left = (lurk.x - w / 2) + 'px';
+  lurker.style.top = (lurk.y - w * 0.6) + 'px';
+  lurker.className = 'on ' + side;
+  setTimeout(() => { if (lurk.active) { lurk.active = false; lurker.className = ''; } }, rand(9000, 15000));
+}
+setInterval(() => { if (Math.random() < 0.5) spawnLurker(); }, 16000);
+function updateLurker(dt) {
+  if (!lurk.active) return;
+  const d = Math.hypot(lurk.x - state.fx, lurk.y - state.fy);
+  if (d < state.fr * 0.75) {
+    if (lurk.lit === 0) audio.whisper();
+    lurk.lit += dt;
+    lurker.classList.add('seen');
+    if (lurk.lit > 0.7) {
+      lurk.active = false; lurker.className = '';
+      jumpScare();
+    }
+  } else lurk.lit = Math.max(0, lurk.lit - dt * 0.5);
+}
 addEventListener('keydown', e => {
   if (!state.entered || e.target.matches('input')) return;
   if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); setPaused(!state.paused); }
@@ -864,6 +976,7 @@ function frame(now) {
   }
   if (state.entered) audio.setTension(state.film);
   updateEyes(now);
+  updateLurker(dt);
 
   if (frameN % 2 === 0) {
     grain.style.backgroundImage = grainTiles[(frameN / 2) % 4];
