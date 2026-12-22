@@ -1,15 +1,23 @@
-# HOLLOWMERE
+# THE SILENCE
 
-*She hums when the lights go out.*
+*She can only hear you in the quiet.*
 
 A MovieGen AI horror film in seven chapters that plays in the browser, live at **https://moviegenai.github.io**.
 
-- Plays like a movie: a studio ident, a rating card, a push-in on the house, letterbox bars, chapter title cards and subtitles, then end credits and a poster.
-- A 3D hallway (three.js) that the camera walks down as the story plays. She moves closer only when the lights go out.
-- Interactive beats pause the film: knock on the wall, strike a match in the blackout, turn around or don't.
-- A flashlight follows your cursor. Eyes in the dark flee from its beam. There are jump scares and an optional narrator voice.
+- Plays like a movie: a studio ident, a rating card, letterbox bars, chapter title cards and subtitles, then end credits and a poster.
+- It is photographic throughout. The corridors are real abandoned buildings, the woman at the far end is a photograph, and the attic box holds real nineteenth-century spirit photographs by William H. Mumler.
+- Sound is the mechanic. Hold the hum button, or space, to keep her still. When the house goes quiet, she moves.
+- The story turns twice: Agnes is alive in the wall, and the woman took every one of the photographs. The narrator is not who you think.
+- Traps:
+  - a subtitle that rewrites itself while you read it
+  - a fake "audio signal lost" screen
+  - a second cursor that follows yours
+  - a scare on a random calm line
+  - the end credits get interrupted
+  - pausing, muting and skipping all count against you
 - Every sound is generated live with the Web Audio API. There are no audio files.
-- Controls: space pauses, → skips, and the timeline jumps to a chapter.
+- Controls: space pauses (or hums when asked), → skips, and the timeline jumps to a chapter.
+- A small cross and ॐ नमः शिवाय stay in the top-left corner of every page, above everything.
 
 Plain static HTML, CSS and JavaScript. Nothing to build.
 
@@ -25,8 +33,9 @@ Open http://localhost:8080. You must serve the folder, because ES modules don't 
 
 | File | What it is |
 | --- | --- |
-| `index.html` | Gate, hero and the seven chapters of the story |
+| `index.html` | Gate, hero and the seven chapters of the script |
 | `css/style.css` | All styling and CSS animation |
-| `js/main.js` | Gate, flashlight, story reveals, scares, eyes and HUD |
-| `js/scene.js` | three.js hallway, procedural textures and the figure |
-| `js/audio.js` | Procedural sound engine |
+| `js/main.js` | The director: timeline, photographic corridor, the ghost, humming, scares and traps |
+| `js/audio.js` | Procedural sound engine: drone, heartbeat, lullaby, radio static, camera flash, dead air |
+| `assets/img/` | Photographs supplied by the production |
+| `assets/img/cc/` | Creative Commons and public-domain photographs. See [CREDITS.md](CREDITS.md) |

@@ -1,4 +1,4 @@
-// HOLLOWMERE — procedural horror sound engine (Web Audio, no files)
+// THE SILENCE — procedural horror sound engine (Web Audio, no files)
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // An original, slightly-off lullaby (MIDI note, beats). 0 = rest.
@@ -86,7 +86,7 @@ export class HorrorAudio {
   setMuted(m) {
     this.muted = m;
     if (!this.ctx) return;
-    this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.t, 0.15);
+    this.master.gain.setTargetAtTime(m || this.dead ? 0 : 0.9, this.t, 0.15);
   }
 
   suspend(s) { if (this.ctx) s ? this.ctx.suspend() : this.ctx.resume(); }
@@ -428,5 +428,108 @@ export class HorrorAudio {
         o.start(at); o.stop(at + 0.5);
       }
     }
+  }
+  // ---------------- THE SILENCE additions ----------------
+  // radios tuned to static, all over the house. level 0..1
+  radio(level) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    if (!this.rad) {
+      const n = this.noise();
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
+      const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 2400; pk.gain.value = 9;
+      const g = ctx.createGain(); g.gain.value = 0.0001;
+      const crackle = ctx.createGain(); crackle.gain.value = 1;
+      const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 7.3;
+      const lg = ctx.createGain(); lg.gain.value = 0.25; lfo.connect(lg).connect(crackle.gain); lfo.start();
+      n.connect(hp).connect(pk).connect(crackle).connect(g); n.start();
+      this.out(g, 0.15);
+      this.rad = { g };
+    }
+    this.rad.g.gain.setTargetAtTime(Math.max(0.0001, level * 0.22), this.t, level ? 0.04 : 0.01);
+  }
+
+  // a radio clicking off
+  click() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = this.t;
+    const n = this.noise();
+    const g = ctx.createGain(); this.env(g, t, 0.5, 0.001, 0.004, 0.03);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1500;
+    n.connect(hp).connect(g); this.out(g, 0.3);
+    n.start(t); n.stop(t + 0.1);
+  }
+
+  // an old flash camera: whine, pop, shutter
+  shutter() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = this.t;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(2200, t); o.frequency.exponentialRampToValueAtTime(7800, t + 0.9);
+    const og = ctx.createGain(); this.env(og, t, 0.05, 0.3, 0.4, 0.1);
+    o.connect(og); this.out(og, 0.2); o.start(t); o.stop(t + 1.2);
+    [1.0, 1.07].forEach((d, i) => {
+      const n = this.noise();
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = i ? 3200 : 1800; bp.Q.value = 1.2;
+      const g = ctx.createGain(); this.env(g, t + d, i ? 0.5 : 0.9, 0.001, 0.01, 0.06);
+      n.connect(bp).connect(g); this.out(g, 0.4);
+      n.start(t + d); n.stop(t + d + 0.2);
+    });
+    this.boom(t + 1.0, 0.5);
+  }
+
+  // true dead air: everything stops, even your heart
+  deadAir(on) {
+    if (!this.ctx) return;
+    this.dead = on;
+    this.master.gain.setTargetAtTime(on ? 0 : (this.muted ? 0 : 0.9), this.t, on ? 0.02 : 0.08);
+  }
+
+  // someone else humming along — lower, slower, wrong
+  hum2(on) {
+    if (!this.ctx) return;
+    clearInterval(this.hum2Timer);
+    if (!on) { if (this.hum2Bus) this.hum2Bus.gain.setTargetAtTime(0.0001, this.t, 0.1); return; }
+    const ctx = this.ctx;
+    this.hum2Bus = ctx.createGain(); this.hum2Bus.gain.value = 1;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600;
+    this.hum2Bus.connect(lp);
+    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (p) { p.pan.value = -0.85; lp.connect(p); this.out(p, 1); } else this.out(lp, 1);
+    let i = 0, next = this.t + 0.5;
+    this.hum2Timer = setInterval(() => {
+      while (next < this.t + 0.5) {
+        const [m, b] = LULLABY[i % LULLABY.length];
+        if (m) {
+          const at = next, dur = b * 0.9, f = 440 * Math.pow(2, (m - 81) / 12) * Math.pow(2, rand(-60, 60) / 1200);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.08, at + 0.2);
+          g.gain.setTargetAtTime(0.0001, at + dur * 0.85, 0.15);
+          const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+          o.frequency.linearRampToValueAtTime(f * 0.97, at + dur);
+          o.connect(g).connect(this.hum2Bus); o.start(at); o.stop(at + dur + 0.6);
+        }
+        next += b * 0.9; i++;
+      }
+    }, 150);
+  }
+
+  // you, humming: a soft voice-like tone while you hold
+  you(on) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    if (!this.youV) {
+      const g = ctx.createGain(); g.gain.value = 0.0001;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+      [196, 196 * 1.004, 98].forEach((f, i) => {
+        const o = ctx.createOscillator(); o.type = i === 2 ? 'sine' : 'triangle'; o.frequency.value = f;
+        const vib = ctx.createOscillator(); vib.frequency.value = 4.6;
+        const vg = ctx.createGain(); vg.gain.value = 2.2; vib.connect(vg).connect(o.frequency); vib.start();
+        o.connect(lp); o.start();
+      });
+      lp.connect(g); this.out(g, 0.6);
+      this.youV = g;
+    }
+    this.youV.gain.setTargetAtTime(on ? 0.07 : 0.0001, this.t, on ? 0.08 : 0.04);
   }
 }

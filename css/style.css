@@ -152,12 +152,7 @@ button { font: inherit; color: inherit; cursor: none; }
 }
 
 /* ---------------- FIXED LAYERS ---------------- */
-#scene {
-  position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0;
-  display: block; opacity: 0; transition: opacity .4s linear;
-}
-body.no-webgl #scene { display: none; }
-body.no-webgl main { background: radial-gradient(ellipse at 50% 40%, #1d0d0a, #000 70%) fixed; }
+
 #darkness {
   position: fixed; inset: 0; z-index: 5; pointer-events: none;
   background: radial-gradient(circle var(--fr) at var(--fx) var(--fy),
@@ -712,7 +707,7 @@ body.blackout #sub { opacity: .9; }
 #still::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0,0,0,.85) 100%), linear-gradient(180deg, rgba(0,0,0,.5), transparent 25%, transparent 70%, rgba(0,0,0,.7)); }
 #still.lady img { filter: grayscale(.6) contrast(1.3) brightness(.85); }
 #still.lady.show img { animation-duration: 14s; }
-.poster-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; filter: grayscale(.4) contrast(1.2) brightness(.75); }
+.poster-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; filter: grayscale(.6) contrast(1.25) brightness(.85); }
 .poster-art { display: none; }
 .poster::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(0,0,0,.2), transparent 30%, rgba(0,0,0,.6) 60%, #000 85%); }
 .poster-text { z-index: 2; }
@@ -720,7 +715,7 @@ body.blackout #sub { opacity: .9; }
 /* ---------------- TRAPS ---------------- */
 #lurker {
   position: fixed; z-index: 4; aspect-ratio: 3 / 4; pointer-events: none; opacity: 0;
-  background: url(../assets/img/lady.jpg) 50% 18% / 230% auto no-repeat;
+  background: url(../assets/img/cc/hair.jpg) 22% 30% / 260% auto no-repeat;
   filter: grayscale(.7) contrast(1.3) brightness(.9);
   -webkit-mask: radial-gradient(ellipse 45% 50% at 50% 45%, #000 40%, transparent 72%);
           mask: radial-gradient(ellipse 45% 50% at 50% 45%, #000 40%, transparent 72%);
@@ -733,7 +728,7 @@ body.blackout #sub { opacity: .9; }
 #lurker.on.seen.right { transform: translateX(10%) rotate(-14deg) scale(1.1); transition: transform .6s ease, opacity .3s; }
 #subframe {
   position: fixed; inset: 0; z-index: 89; pointer-events: none; opacity: 0;
-  background: #000 url(../assets/img/lady.jpg) 50% 22% / cover no-repeat;
+  background: #000 var(--sf, url(../assets/img/cc/rot-face.jpg)) 50% 22% / cover no-repeat;
   filter: invert(1) contrast(2) grayscale(1);
 }
 #subframe.on { animation: subframe .14s steps(1) forwards; }
@@ -762,3 +757,212 @@ body.pausetrap #card::after { content: 'she doesn\'t pause.'; }
 .hero { background: #000; }
 .hero-content { top: auto; bottom: 16vh; }
 .hero-content .title { text-shadow: 0 0 50px rgba(0,0,0,.9), 0 0 30px rgba(193,18,31,.45), 0 4px 20px #000; }
+
+
+/* =========================================================
+   THE SILENCE — photographic corridor, ghost, sound traps
+   ========================================================= */
+/* the blessing: a cross and Shiva, tiny, in the corner, above everything, always */
+#blessing {
+  position: fixed; left: 8px; top: 4px; z-index: 2147483647; pointer-events: none;
+  display: flex; gap: 6px; align-items: center;
+  font: 10px/1 'Noto Sans Devanagari', 'Kohinoor Devanagari', 'Mangal', system-ui, sans-serif;
+  color: rgba(244, 214, 140, .78); letter-spacing: .04em;
+  text-shadow: 0 0 6px rgba(255, 200, 90, .35);
+  mix-blend-mode: normal; filter: none !important; animation: none !important; transform: none !important;
+}
+#blessing .cross { font-size: 11px; }
+#blessing .om { white-space: nowrap; }
+body.cinema .hud-tl { top: max(22px, calc(4.5vh - 14px)); }
+.hud-tl { top: 22px; }
+
+/* photographic corridor */
+#hall { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #000; opacity: 0; transition: opacity 1.2s linear; }
+#hall.on { opacity: 1; }
+#hall .h-wrap { position: absolute; inset: 0; transform-origin: 50% 55%; will-change: transform; }
+#hall .h-img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  filter: grayscale(.55) contrast(1.25) brightness(.62) sepia(.12);
+}
+#hall .h-ghost {
+  position: absolute; left: 0; top: 0; width: auto; transform-origin: 50% 100%;
+  mix-blend-mode: screen; opacity: 0; pointer-events: none;
+  filter: grayscale(1) contrast(1.5) brightness(.95) blur(var(--gb, 0px));
+  -webkit-mask: radial-gradient(ellipse 48% 52% at 50% 52%, #000 55%, transparent 100%);
+          mask: radial-gradient(ellipse 48% 52% at 50% 52%, #000 55%, transparent 100%);
+  transition: opacity .25s linear;
+}
+#hall.cut .h-wrap { opacity: 0; }
+#hall::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, transparent 30%, rgba(0,0,0,.8) 100%); }
+#hall.flick .h-wrap { animation: hallFlick .5s steps(2) 1; }
+@keyframes hallFlick { 0% { opacity: .1; } 30% { opacity: 1; } 45% { opacity: 0; } 100% { opacity: 1; } }
+
+/* the hum button */
+#humbtn {
+  position: fixed; left: 50%; bottom: 17vh; z-index: 28; transform: translateX(-50%) scale(.9);
+  width: 150px; height: 150px; border-radius: 50%; border: 1px solid rgba(233,225,211,.35);
+  background: radial-gradient(circle, rgba(60,0,0,.55), rgba(0,0,0,.75) 70%);
+  color: var(--bone); font-family: 'Special Elite', monospace; font-size: .8rem; letter-spacing: .2em; line-height: 1.6;
+  display: grid; place-content: center; text-align: center; cursor: pointer;
+  opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s, transform .3s;
+  user-select: none; -webkit-user-select: none; touch-action: none;
+}
+#humbtn b { display: block; font-family: 'Cinzel', serif; font-size: 1.6rem; letter-spacing: .25em; }
+#humbtn small { display: block; font-size: .55rem; letter-spacing: .15em; color: rgba(233,225,211,.45); }
+#humbtn.ready { opacity: 1; visibility: visible; transform: translateX(-50%) scale(1); }
+body.humming #humbtn { box-shadow: 0 0 60px rgba(255,180,120,.35), inset 0 0 30px rgba(255,140,80,.25); border-color: #ffd9a0; }
+body.humming #humbtn b { animation: humWave .5s ease-in-out infinite alternate; }
+@keyframes humWave { to { letter-spacing: .4em; } }
+body.quiet #humbtn { animation: shake .12s linear infinite; }
+
+/* radios */
+#radios { position: fixed; left: 50%; bottom: 16vh; transform: translateX(-50%); z-index: 28; display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; }
+#radios.show { opacity: 1; visibility: visible; }
+#radios button {
+  width: 118px; padding: 14px 10px 10px; border-radius: 10px; cursor: pointer;
+  background: linear-gradient(#2a1a10, #120a06); border: 1px solid #5a4030; color: #e9d9bd;
+  font-family: 'Special Elite', monospace; font-size: .7rem; letter-spacing: .15em;
+  box-shadow: 0 10px 30px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.08);
+}
+#radios button i { display: block; height: 30px; margin-bottom: 8px; border-radius: 4px;
+  background: repeating-linear-gradient(90deg, #0d0805 0 3px, #3a2a1c 3px 5px); position: relative; overflow: hidden; }
+#radios button i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,190,90,.7), transparent); animation: tune 1.2s linear infinite; }
+@keyframes tune { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+#radios button.off { opacity: .35; }
+#radios button.off i::after { display: none; }
+#radios button:hover:not(.off) { border-color: #c1121f; }
+
+/* fake "audio signal lost" */
+#buffer { position: fixed; inset: 0; z-index: 88; background: #000; display: grid; place-content: center; text-align: center; gap: 14px; opacity: 0; visibility: hidden; font-family: system-ui, sans-serif; }
+#buffer.show { opacity: 1; visibility: visible; }
+#buffer .spin { width: 54px; height: 54px; margin: 0 auto; border-radius: 50%; border: 4px solid rgba(255,255,255,.15); border-top-color: #fff; animation: spin .9s linear infinite; }
+#buffer .b-msg { color: #ddd; letter-spacing: .3em; font-size: .8rem; }
+#buffer .b-pct { color: #777; font-size: .75rem; font-variant-numeric: tabular-nums; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* camera flash */
+#flash { position: fixed; inset: 0; z-index: 95; background: #fff; opacity: 0; pointer-events: none; }
+#flash.pop { animation: flashPop 1.4s ease-out forwards; }
+@keyframes flashPop { 0% { opacity: 1; } 8% { opacity: 1; } 100% { opacity: 0; } }
+
+/* a second cursor that is not yours */
+#ghostcursor { position: fixed; left: 0; top: 0; z-index: 109; pointer-events: none; opacity: 0; transition: opacity 1.5s; }
+#ghostcursor.on { opacity: .75; }
+#ghostcursor i { display: block; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.55); box-shadow: 0 0 14px rgba(255,255,255,.35), inset 0 0 8px rgba(255,255,255,.3); filter: blur(.4px); }
+
+/* real photographs in the attic box */
+.polaroid > img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 30%; background: #fff;
+  filter: sepia(.7) contrast(1.1) brightness(4) blur(8px); transition: filter 4s ease; backface-visibility: hidden; }
+.polaroid.dev > img { filter: sepia(.55) contrast(1.2) brightness(.95) blur(0); }
+.polaroid.dev:hover > img { filter: sepia(.4) contrast(1.6) brightness(1.15) blur(0); }
+.polaroid.mine { width: min(360px, 70vw); margin: 0 auto; position: relative; }
+.polaroid.mine > img { filter: grayscale(1) contrast(1.4) brightness(.8); }
+.polaroid.mine::after { content: ''; position: absolute; left: 8%; right: 8%; top: 6%; aspect-ratio: 1; pointer-events: none;
+  background: url(../assets/img/cc/veil.jpg) 50% 40% / 34% auto no-repeat; mix-blend-mode: screen; opacity: .8; filter: grayscale(1) contrast(1.4); }
+.polaroid.mine figcaption { color: #8a0303; }
+
+/* text that rewrites itself */
+#sub .rewrite { display: inline-block; animation: rewriteGlitch .6s steps(3) 1; }
+@keyframes rewriteGlitch { 0% { filter: blur(3px); transform: translateX(-4px); opacity: .3; } 50% { transform: translateX(4px); color: #ff2b2b; } 100% { filter: none; transform: none; } }
+
+/* hard cut to nothing */
+body.cut::before { content: ''; position: fixed; inset: 0; background: #000; z-index: 87; }
+#still.now, #still.now.show { transition: none; }
+#still.flashlit img { filter: grayscale(1) contrast(1.7) brightness(1.5); }
+#still.veil img, #still.hair img, #still.camera img { filter: grayscale(.9) contrast(1.35) brightness(.85); }
+.title .sp { display: inline-block; width: .35em; }
+
+/* =========================================================
+   GATE — a real door, chained shut. Something behind it.
+   ========================================================= */
+#gate { background: #000; perspective: 1800px; }
+.hand, .claw { display: none; }
+.gate-doors {
+  position: absolute; left: 50%; top: 50%;
+  width: max(100vw, 100vh * 1.7778); height: max(100vh, 100vw * .5625);
+  transform: translate(-50%, -50%) scale(1.02);
+  transform-style: preserve-3d;
+  animation: gatePush 60s cubic-bezier(.3, 0, .5, 1) forwards;
+}
+@keyframes gatePush { to { transform: translate(-50%, -50%) scale(1.14); } }
+#gate .gate-door {
+  position: absolute; top: 0; bottom: 0; box-shadow: none;
+  background: #050403 var(--door) 50% 50% / 100% 100% no-repeat;
+  filter: grayscale(.8) sepia(.3) brightness(.36) contrast(1.45);
+  transition: transform 2.6s cubic-bezier(.65, 0, .25, 1), filter 2.6s ease;
+  backface-visibility: hidden;
+  animation: none;
+}
+#gate .gate-door::before { content: none; }
+#gate .gate-door::after { content: none; }
+#gate .gate-door.left { left: 0; width: 52.35%; --door: url(../assets/img/cc/door-l.jpg); transform-origin: 0 50%; }
+#gate .gate-door.right { right: 0; width: 47.65%; --door: url(../assets/img/cc/door-r.jpg); transform-origin: 100% 50%; }
+/* the chain strains while you hold */
+#gate.holding .gate-door.left { transform: rotateY(calc(var(--shake) * 2.2deg)) translateX(calc(var(--shake) * -3px)); }
+#gate.holding .gate-door.right { transform: rotateY(calc(var(--shake) * -2.2deg)) translateX(calc(var(--shake) * 3px)); }
+#gate.opening .gate-door.left { transform: rotateY(100deg); filter: grayscale(.8) brightness(.1); }
+#gate.opening .gate-door.right { transform: rotateY(-100deg); filter: grayscale(.8) brightness(.1); }
+/* what is standing behind the door */
+.gate-peek {
+  position: absolute; left: 52.35%; top: 14%; height: 78%; transform: translateX(-50%);
+  mix-blend-mode: screen; filter: grayscale(1) contrast(1.6) brightness(.9); opacity: 0;
+  transition: opacity 1.2s ease;
+}
+#gate.holding .gate-peek { opacity: calc(var(--shake) * .3); }
+#gate.opening .gate-peek { opacity: .85; transition: opacity .2s; }
+/* a hand-held light: your cursor */
+.gate-shade {
+  position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background:
+    radial-gradient(circle at var(--fx, 50%) var(--fy, 50%), rgba(255, 214, 160, .07) 0, transparent 220px),
+    radial-gradient(circle at var(--fx, 50%) var(--fy, 50%), transparent 0, rgba(0,0,0,.35) 300px, rgba(0,0,0,.86) 720px),
+    linear-gradient(180deg, rgba(0,0,0,.75), transparent 28%, transparent 62%, rgba(0,0,0,.9));
+  transition: opacity 1.5s;
+}
+#gate.opening .gate-shade { opacity: 0; }
+/* typography: quiet and expensive */
+#gate .gate-inner { width: min(760px, 94vw); }
+#gate .kicker { font-size: .66rem; letter-spacing: .7em; color: rgba(233, 225, 211, .55); margin-bottom: 1.4rem; }
+#gate .gate-title {
+  font-size: clamp(2.4rem, 7.4vw, 5.6rem); font-weight: 400; letter-spacing: .34em; margin-right: -.34em;
+  color: #efe8dc; text-shadow: 0 0 40px rgba(0,0,0,.9), 0 0 2px rgba(255,255,255,.4);
+}
+#gate .gate-title::before { opacity: .55; }
+#gate .gate-title::after { opacity: .25; }
+#gate .gate-tag { font-size: 1.05rem; letter-spacing: .04em; color: rgba(233,225,211,.62); margin: 1rem 0 2.2rem; }
+#gate .gate-warning {
+  border: none; background: none; padding: 0; margin: 0 auto 2.4rem; max-width: none;
+  font-size: .62rem; letter-spacing: .32em; text-transform: uppercase; line-height: 2.2; color: rgba(255, 120, 110, .6);
+}
+#gate .gate-warning span { color: rgba(233,225,211,.4); }
+#gate .gate-name { font-size: .78rem; letter-spacing: .3em; text-transform: uppercase; color: rgba(233,225,211,.5); margin-bottom: 2.2rem; }
+#gate .gate-name input {
+  background: transparent; border-bottom: 1px solid rgba(233,225,211,.25); font-size: 1.5rem; letter-spacing: .08em;
+  text-transform: none; margin-top: .8rem;
+}
+#gate .gate-name input:focus { border-bottom-color: rgba(233,225,211,.7); box-shadow: none; }
+#gate #enter {
+  width: 112px; height: 112px; background: radial-gradient(circle, rgba(0,0,0,.55), rgba(0,0,0,.2) 70%);
+  box-shadow: none; animation: gateBreathe 4s ease-in-out infinite;
+}
+@keyframes gateBreathe { 50% { transform: scale(1.03); } }
+#gate #enter .ring-bg { stroke: rgba(233,225,211,.22); stroke-width: 1; }
+#gate #enter .ring-progress { stroke: #efe8dc; stroke-width: 1.5; filter: drop-shadow(0 0 6px rgba(255,255,255,.6)); }
+#gate #enter span { font-size: .6rem; letter-spacing: .45em; color: rgba(233,225,211,.8); }
+#gate .gate-hint { font-size: .8rem; letter-spacing: .06em; color: rgba(233,225,211,.38); }
+#gate .gate-title::before, #gate .gate-title::after { display: none; }
+#gate.holding .gate-peek { opacity: calc(var(--shake) * .1); }
+@media (max-width: 640px) {
+  #gate .gate-title { font-size: 8.2vw; letter-spacing: .2em; margin-right: -.2em; }
+  #gate .kicker { letter-spacing: .45em; }
+  #gate .gate-warning { letter-spacing: .18em; font-size: .56rem; }
+  #gate .gate-name { letter-spacing: .2em; }
+}
+.gate-peek {
+  -webkit-mask: radial-gradient(ellipse 46% 50% at 50% 50%, #000 50%, transparent 100%);
+          mask: radial-gradient(ellipse 46% 50% at 50% 50%, #000 50%, transparent 100%);
+}
+.finale .credits a { color: rgba(233,225,211,.6); text-decoration: underline; text-underline-offset: 3px; }
+.finale .credits a:hover { color: #fff; }

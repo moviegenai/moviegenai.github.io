@@ -1,11 +1,14 @@
-// HOLLOWMERE — a horror film that plays in your browser
+// THE SILENCE — a horror film that plays in your browser
+// She can only hear you in the quiet.
 import { HorrorAudio } from './audio.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 
 const root = document.documentElement;
 const body = document.body;
@@ -13,14 +16,32 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const audio = new HorrorAudio();
 
-let scene = null;
 const state = {
   entered: false, visitor: '', film: 0, filmTarget: 0, phase: 'gate', heroStart: 0,
   tx: innerWidth / 2, ty: innerHeight / 2, fx: innerWidth / 2, fy: innerHeight / 2, fr: 220,
-  lastTouch: 0, blackout: false, scareCount: 0, paused: false, narrator: false,
-  mirrorFollow: false, darkTarget: 0.45,
+  lastTouch: 0, blackout: false, scareCount: 0, paused: false, narrator: false, darkTarget: 0.45,
+  humming: false, quiet: false, ghostCursor: false,
 };
 const name = () => state.visitor || 'stranger';
+
+/* =========================================================
+   IMAGES — the user's photographs + Creative Commons / public domain
+   (see CREDITS.md for every author and licence)
+   ========================================================= */
+const IMG = k => `assets/img/${CC.has(k) ? 'cc/' : ''}${k}.jpg`;
+const CC = new Set(['hall-blue', 'hall-asylum', 'hall-rot', 'hall-door', 'hall-white', 'hall-long', 'stairs-rot',
+  'veil', 'glass', 'hair', 'rot-face', 'doll', 'camera', 'seance', 'postmortem', 'ecto',
+  'spirit-1', 'spirit-2', 'spirit-3']);
+
+// where the far end of each corridor is, as a fraction of the photograph
+const HALLS = {
+  'hall-blue': { vp: [0.83, 0.55], h: 0.20 },
+  'hall-asylum': { vp: [0.52, 0.50], h: 0.16 },
+  'hall-rot': { vp: [0.64, 0.56], h: 0.22 },
+  'hall-door': { vp: [0.53, 0.52], h: 0.30 },
+  'hall-white': { vp: [0.52, 0.58], h: 0.30 },
+  'hall-long': { vp: [0.53, 0.53], h: 0.20 },
+};
 
 /* =========================================================
    THE SCRIPT — read from the chapters in the page
@@ -30,12 +51,8 @@ const CHAPTERS = $$('main .chapter').map(sec => ({
   title: $('.ch-title', sec).textContent,
   label: sec.dataset.label,
   bg: sec.dataset.bg,
-  beats: $$('.line', sec).map(el => ({
-    el,
-    fx: el.dataset.fx,
-    insert: !el.matches('p'),
-    big: el.classList.contains('big'),
-  })),
+  hall: sec.dataset.hall,
+  beats: $$('.line', sec).map(el => ({ el, fx: el.dataset.fx, insert: !el.matches('p'), big: el.classList.contains('big') })),
 }));
 const N = CHAPTERS.length;
 
@@ -85,7 +102,7 @@ $('#visitor').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prev
 
 function enter() {
   state.entered = true;
-  state.visitor = $('#visitor').value.trim().replace(/[<>]/g, '').slice(0, 24);
+  state.visitor = $('#visitor').value.trim().replace(/[<>&"]/g, '').slice(0, 24);
   $$('[data-name]').forEach(el => { el.textContent = el.closest('.billing') ? name().toUpperCase() : name(); });
   audio.bpm = 58;
   audio.creak();
@@ -93,25 +110,66 @@ function enter() {
   gate.classList.remove('holding');
   gate.classList.add('opening');
   body.classList.remove('locked');
-  loadScene();
-  preloadStills();
+  preload();
   setTimeout(() => gate.remove(), 2600);
   run(-1);
 }
+function preload() {
+  [...CC, 'rain-path', 'mansion', 'church-night', 'brick-house', 'spire', 'factory-chair', 'cloister', 'chapel', 'door-light']
+    .forEach(k => { const i = new Image(); i.src = IMG(k); });
+}
 
 /* =========================================================
-   3D SCENE
+   THE CORRIDOR — real photographs, and her, at the far end.
+   She only moves in the dark, and only when it is quiet.
    ========================================================= */
-async function loadScene() {
-  try {
-    const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
-    if (!gl) throw new Error('no webgl');
-    const m = await import('./scene.js');
-    scene = await m.createScene($('#scene'), { onFlicker: pageFlicker });
-  } catch (err) {
-    console.warn('[hollowmere] 3D disabled:', err);
-    body.classList.add('no-webgl');
-  }
+const hallEl = $('#hall');
+const hallWrap = $('.h-wrap', hallEl);
+const hallImg = $('.h-img', hallEl);
+const ghostImg = $('.h-ghost', hallEl);
+const hall = { key: null, d: 0, show: false, vis: 0, scale: 1 };
+
+function setHall(key, { ghost = hall.show, d } = {}) {
+  if (key && key !== hall.key) { hall.key = key; hallImg.src = IMG(key); }
+  hall.show = ghost;
+  if (d !== undefined) hall.d = d;
+  hallEl.classList.add('on');
+}
+// a cut to black; when the light comes back she is closer
+async function hallStep(amount = 0.06, ms = 380) {
+  if (!hall.show) return;
+  hallEl.classList.add('cut');
+  audio.buzz(ms);
+  await wait(ms);
+  hall.d = clamp(hall.d + amount, 0, 1);
+  hallEl.classList.remove('cut');
+  if (amount > 0.05) audio.boom(undefined, 0.25 + amount);
+}
+function placeHall(now) {
+  if (!hall.key) return;
+  const iw = hallImg.naturalWidth || 1600, ih = hallImg.naturalHeight || 1000;
+  const W = innerWidth, H = innerHeight;
+  const sc = Math.max(W / iw, H / ih);
+  const ox = (W - iw * sc) / 2, oy = (H - ih * sc) / 2;
+  const cfg = HALLS[hall.key] || { vp: [0.5, 0.5], h: 0.2 };
+  const vx = ox + cfg.vp[0] * iw * sc, vy = oy + cfg.vp[1] * ih * sc;
+  // the camera creeps down the corridor and sways with your hand
+  const mx = state.fx / W - 0.5, my = state.fy / H - 0.5;
+  const push = 1.05 + state.film * 0.12 + hall.d * 0.18 + Math.sin(now * 0.0004) * 0.006;
+  hallWrap.style.transformOrigin = `${vx}px ${vy}px`;
+  hallWrap.style.transform = `translate(${(-mx * 26).toFixed(1)}px, ${(-my * 16).toFixed(1)}px) scale(${push.toFixed(4)})`;
+  // her
+  const d = hall.d, e = Math.pow(d, 1.7);
+  const h = H * lerp(cfg.h, 1.5, e);
+  const x = lerp(vx, W * 0.5, Math.pow(d, 1.2));
+  const foot = lerp(vy + h * 0.42, H * 1.35, e);
+  const gw = h * (ghostImg.naturalWidth || 3) / (ghostImg.naturalHeight || 4);
+  ghostImg.style.height = h.toFixed(1) + 'px';
+  ghostImg.style.transform = `translate(${(x - gw / 2).toFixed(1)}px, ${(foot - h).toFixed(1)}px) rotate(${(Math.sin(now * 0.0021) * 0.6).toFixed(2)}deg)`;
+  ghostImg.style.setProperty('--gb', (lerp(1.6, 0, d)).toFixed(2) + 'px');
+  const target = hall.show && !stillEl.classList.contains('show') ? lerp(0.5, 0.92, d) * (0.92 + Math.random() * 0.08) : 0;
+  hall.vis += (target - hall.vis) * 0.2;
+  ghostImg.style.opacity = hall.vis.toFixed(3);
 }
 
 /* =========================================================
@@ -131,6 +189,12 @@ async function hold(ms, untilPromise) {
     if (!state.paused) t += 100;
     if (untilPromise && done && t >= ms) return;
   }
+}
+// a wait that the skip button cannot shorten — for the moments she decides
+async function sure(ms) {
+  const tok = token; let t = 0;
+  while (t < ms) { await wait(100); if (tok !== token) throw CANCEL; if (!state.paused) t += 100; }
+  skipFlag = false;
 }
 
 const subEl = $('#sub');
@@ -163,13 +227,14 @@ async function titleCard(ch) {
   $('.card-num', cardEl).textContent = ch.num;
   $('.card-title', cardEl).textContent = ch.title;
   $('#hud-ch').textContent = ch.label;
-  cardEl.style.setProperty('--bg', ch.bg ? `url(${new URL(`assets/img/${ch.bg}.jpg`, document.baseURI).href})` : 'none');
+  cardEl.style.setProperty('--bg', ch.bg ? `url(${new URL(IMG(ch.bg), document.baseURI).href})` : 'none');
   cardEl.classList.add('show');
   audio.boom(undefined, 0.5);
   setTimeout(() => audio.whisper(), 900);
   await hold(3400);
   cardEl.classList.remove('show');
-  scene?.flicker(rand(500, 900));
+  setHall(ch.hall);
+  pageFlicker(rand(500, 900));
   await hold(1400);
 }
 
@@ -182,16 +247,18 @@ async function playBeat(b, ci, bi) {
   if (b.insert) {
     hideSub();
     showInsert(b.el);
-    ms = { note: 5200, tally: 5200, photos: 9000, mirror: 3800, lullaby: 12000 }[b.fx] || 4000;
+    ms = { note: 5200, photos: 11000, yours: 4200 }[b.fx] || 4000;
   } else {
     showSub(b.el.innerHTML, b.big);
     ms = 1900 + plain(b.el).length * 52 + (b.big ? 900 : 0);
   }
-  if (b.el.dataset.still) showStill(b.el.dataset.still, KB[b.el.dataset.still]);
+  if (b.el.dataset.still) showStill(b.el.dataset.still);
+  // the scare you were not told about: picked at random, on a quiet line
+  if (ci === ambush.ci && bi === ambush.bi) deadAirAmbush();
   const fx = b.fx && FX[b.fx] ? FX[b.fx](b.el) : null;
   const spoken = !b.insert || b.fx === 'note' ? narrate(plain(b.el)) : null;
   await hold(ms, spoken);
-  if (b.fx && AFTER[b.fx]) await AFTER[b.fx]();
+  if (b.fx && AFTER[b.fx]) await AFTER[b.fx](b.el);
   if (fx instanceof Promise) await fx;
   if (!b.insert) { hideSub(); await hold(450); }
 }
@@ -210,9 +277,9 @@ async function ident() {
   await hold(1600);
   cardEl.classList.remove('ident'); cardEl.classList.add('rating');
   num.textContent = 'this film has been rated';
-  ttl.innerHTML = '<span class="r">R</span><small>for sustained dread, something in the walls,<br>and one uncovered mirror</small>';
+  ttl.innerHTML = '<span class="r">R</span><small>for sustained dread, long silences,<br>and genuine photographs of the dead</small>';
   cardEl.classList.add('show');
-  await hold(4200);
+  await hold(4600);
   cardEl.classList.remove('show');
   await hold(1600);
   cardEl.classList.remove('rating');
@@ -225,10 +292,13 @@ async function coldOpen() {
   state.heroStart = performance.now();
   const hc = $('.hero-content');
   const [kicker, ttl, drips, tag] = [$('.kicker', hc), $('.title', hc), $('#drips'), $('.tagline', hc)];
+  audio.radio(0.35);
   await hold(2600);
   body.classList.add('cinema');
   kicker.classList.add('on');
   await hold(2400);
+  // the static cuts out the moment the title lands
+  audio.radio(0);
   ttl.classList.add('on'); drips.classList.add('on');
   audio.stinger();
   await hold(3600);
@@ -264,21 +334,28 @@ async function run(from) {
 }
 
 function resetStage(from) {
-  clearInsert(); hideSub(); hideStill(); body.classList.remove('pausetrap');
+  clearInsert(); hideSub(); hideStill(); body.classList.remove('pausetrap', 'cut', 'quiet', 'humming');
   choicesEl.classList.remove('show'); choicesEl.innerHTML = '';
   cardEl.classList.remove('show', 'ident', 'rating');
   $('.hero').style.opacity = '';
   $('#credits').classList.remove('show');
   $('#finale').classList.remove('show');
+  $('#buffer').classList.remove('show');
+  $('#radios').classList.remove('show');
+  humBtn.classList.remove('ready');
   body.classList.remove('blackout', 'flicker');
-  state.blackout = false;
-  scene?.setLights(true);
-  audio.hum(false);
+  state.blackout = false; state.quiet = false;
+  audio.deadAir(false); audio.hum(false); audio.hum2(false); audio.radio(0); audio.you(false);
+  // she starts far away, and is only there from the moment she says thank you
+  hall.d = from >= 3 ? 0.25 + from * 0.05 : 0;
+  hall.show = from >= 1;
+  state.ghostCursor = from >= 3;
   if (from >= 0) {
     $('.hero').classList.add('gone');
     body.classList.add('cinema');
     $$('.hero-content > *').forEach(e => e.classList.add('on'));
   }
+  pickAmbush(from);
 }
 
 /* =========================================================
@@ -307,6 +384,23 @@ function choose(options, timeoutMs = 12000) {
 }
 
 /* =========================================================
+   HUMMING — hold anywhere (or space) to make noise.
+   ========================================================= */
+const humBtn = $('#humbtn');
+let humAllowed = false;
+function setHumming(on) {
+  on = on && humAllowed && !state.paused;
+  if (on === state.humming) return;
+  state.humming = on;
+  body.classList.toggle('humming', on);
+  audio.you(on);
+}
+humBtn.addEventListener('pointerdown', e => { e.preventDefault(); setHumming(true); });
+addEventListener('pointerup', () => setHumming(false));
+addEventListener('pointercancel', () => setHumming(false));
+humBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+/* =========================================================
    STORY EFFECTS
    ========================================================= */
 function typeText(el, speed = 46) {
@@ -324,163 +418,268 @@ function typeText(el, speed = 46) {
 }
 
 const FX = {
+  // ---------- I. The Radios ----------
+  static() { audio.radio(0.85); },
   note(el) { typeText($('[data-type]', el)); },
-  hum() {
-    audio.hum(true);
-    showStill('mira', { pos: '45% 45%', origin: '40% 48%', zoom: 1.55, dx: '4%', kb: '26s' });
-  },
-  dead() { audio.stinger(); scene?.flicker(1000); },
-  knock() {},
-  async knockAfter() {
+  radios() {},
+  async radiosAfter() {
     hideSub();
-    const c = await choose(['✊ Knock on the wall', 'Stay quiet'], 10000);
-    if (c === 0) {
-      [0, 0.35].forEach(d => audio.knock(d, 0.8));
-      await hold(2200);
-      [0, 0.32, 0.64].forEach(d => audio.knock(d, 0.9, -0.6));
-      body.classList.add('wallshake'); setTimeout(() => body.classList.remove('wallshake'), 600);
-      showSub('Something <span class="red">knocks back.</span>', true);
-      await hold(3000);
-      hideSub();
-      const c2 = await choose(['Knock again', "Don't"], 8000);
-      if (c2 === 0) {
-        audio.knock(0, 0.8); audio.knock(0.35, 0.8);
-        await hold(1800);
-        audio.hum(false);
-        [0, 0.12, 0.24, 0.36, 0.48, 0.6, 0.72, 0.84].forEach(d => audio.knock(d, 1, 0.8));
-        scene?.dash();
-        showSub('It knocks from <em>behind you</em> now.', true);
-        await hold(3200);
-        audio.hum(true);
-      } else {
-        showSub('The humming changes key. As if she is smiling.');
-        await hold(3400);
-      }
-    } else {
-      audio.knock(1.2, 0.5, 0.7); audio.knock(1.55, 0.5, 0.7);
-      showSub('You stay quiet. <span class="red">She knocks anyway.</span>');
-      await hold(3400);
-    }
-    hideSub();
-  },
-  tally() { setTimeout(() => { $('#tally').classList.add('draw'); audio.scratch(2.6); }, 400); },
-  forty() {
-    $('#tally').classList.add('forty');
-    setTimeout(() => audio.scratch(1.1), 200);
-    scene?.flicker(1300);
-  },
-  nails() { audio.boom(undefined, 0.6); },
-  photos() {
-    $$('.polaroid:not(.last)').forEach((p, i) => setTimeout(() => p.classList.add('dev'), 600 + i * 900));
-    setTimeout(() => showSub('<span class="hint">tap a photograph to turn it over</span>'), 3500);
-  },
-  lastphoto() {
-    setTimeout(() => { $('.polaroid.last').classList.add('dev'); }, 600);
-    setTimeout(() => { audio.stinger(); scene?.flicker(700); }, 2600);
-  },
-  blackout() { startBlackout(); },
-  silence() { audio.hum(false); },
-  feet() { audio.footsteps(9); },
-  async feetAfter() {
-    hideSub();
-    const btn = $('#match');
-    btn.classList.add('ready');
-    const lit = await new Promise(resolve => {
+    const box = $('#radios');
+    const rooms = ['kitchen', 'hallway', 'nursery', 'attic'];
+    box.innerHTML = rooms.map(r => `<button type="button" data-r="${r}"><i></i>${r}</button>`).join('');
+    box.classList.add('show');
+    showSub('<span class="hint">switch the radios off</span>');
+    let left = rooms.length;
+    await new Promise(resolve => {
       const tok = token;
-      const on = () => { btn.removeEventListener('click', on); resolve(true); };
-      btn.addEventListener('click', on);
-      (async () => { let t = 0; while (t < 11000) { await wait(100); if (tok !== token) break; if (!state.paused) t += 100; } btn.removeEventListener('click', on); resolve(false); })();
+      const off = b => {
+        if (b.classList.contains('off')) return;
+        b.classList.add('off'); left--;
+        audio.click();
+        audio.radio(0.85 * left / rooms.length);
+        if (left === 1) whisper('…', 900);
+        if (!left) resolve();
+      };
+      $$('button', box).forEach(b => b.addEventListener('click', () => off(b)));
+      (async () => {
+        let t = 0;
+        while (left && t < 15000) { await wait(100); if (tok !== token) return resolve(); if (!state.paused) t += 100; }
+        // too slow: they switch themselves off, one after another
+        for (const b of $$('button:not(.off)', box)) { off(b); await wait(450); }
+        resolve();
+      })();
     });
-    btn.classList.remove('ready');
-    if (lit) {
-      audio.match();
-      await hold(250);
-      scene?.pullCloser(2.2);
-      scene?.match(1700);
-      body.classList.add('matchlit');
-      audio.stinger();
-      showSub('The match flares. <span class="red">She is at the bottom of the stairs.</span>', true);
-      await hold(1700);
-      body.classList.remove('matchlit');
-      showSub('The match goes out. Her footsteps do not stop.');
+    box.classList.remove('show');
+    hideSub();
+    // the whole world goes out. even your heart.
+    audio.deadAir(true);
+    state.quiet = true; body.classList.add('quiet');
+    await sure(2600);
+    audio.deadAir(false);
+  },
+  quiet() { audio.radio(0); audio.silence(9); },
+  thanks() {
+    setTimeout(() => {
+      speak('thank you', true);
+      whisper('thank you', 2400);
+      // and now, for the first time, she is in the corridor
+      hall.show = true; hall.d = 0.02;
+      hallStep(0.03, 300);
+    }, 1800);
+  },
+  thanksAfter() { state.quiet = false; body.classList.remove('quiet'); },
+
+  // ---------- II. The Photographs ----------
+  photos() {
+    $$('#photos .polaroid:not(.last)').forEach((p, i) => setTimeout(() => p.classList.add('dev'), 600 + i * 1100));
+    setTimeout(() => $('#photos .polaroid.last')?.classList.add('dev'), 4400);
+    setTimeout(() => showSub('<span class="hint">tap a photograph to turn it over</span>'), 3800);
+  },
+  rewrite(el) {
+    // the subtitle changes while you are reading it
+    setTimeout(() => {
+      if (!subEl.classList.contains('show')) return;
+      audio.scratch(0.4); audio.whisper();
+      showSub(`<span class="rewrite">${esc(el.dataset.alt)}</span>`);
+    }, 2300);
+  },
+  lastnight() { setTimeout(() => audio.stinger(), 1200); },
+
+  // ---------- III. The Corridor ----------
+  hush() { audio.radio(0); audio.silence(14); audio.bpm = 88; },
+  corridor() { hall.show = true; hall.d = Math.max(hall.d, 0.08); audio.hum(false); },
+  async corridorAfter() { await corridorSequence(); },
+  door() { [0, 0.3].forEach(d => audio.knock(d, 0.6)); },
+  wardrobe() {
+    audio.hum(true); audio.humPan?.pan.setValueAtTime(0.9, audio.t);
+    setTimeout(() => { audio.hum(false); }, 5200);
+  },
+
+  // ---------- IV. Forty Days ----------
+  body() { audio.boom(undefined, 0.7); hallStep(0.04); },
+  alive() { audio.stinger(); setTimeout(() => subliminal('hair'), 900); },
+  agnes() { audio.hum(true); },
+  why() { audio.whisper(); },
+  async whyAfter() {
+    hideSub();
+    const c = await choose(['Run for the radios', 'Stay with Agnes'], 9000);
+    if (c === 0) {
       audio.footsteps(5);
-      await hold(3600);
+      showSub('Mira runs for the stairs. Halfway down, she realises the humming behind her <span class="red">has stopped</span>.');
+      audio.hum(false);
+      await hold(4200);
     } else {
-      audio.footsteps(4);
-      showSub('You wait in the dark. <span class="red">The footsteps stop right in front of you.</span>');
+      showSub('Mira takes her grandmother\'s hand. It is so cold. <span class="red">The humming falters.</span>');
       await hold(4200);
     }
     hideSub();
-    await endBlackout();
   },
-  mirror() { $('#mirror').classList.add('on'); state.mirrorFollow = true; },
-  freeze() { setTimeout(() => { state.mirrorFollow = false; }, 1200); },
-  past() {
-    state.mirrorFollow = false;
-    $('#mirror').classList.add('her');
-    audio.whisper(); setTimeout(() => audio.whisper(), 900);
+
+  // ---------- V. The Silence ----------
+  thin() {
+    audio.hum(true);
+    setTimeout(() => audio.humBus?.gain.setTargetAtTime(0.25, audio.t, 1.2), 900);
+    setTimeout(() => audio.hum(false), 4200);
   },
-  async pastAfter() {
-      hideSub();
-      const c = await choose(['Turn around', "Don't turn around"], 9000);
-      if (c === 0) {
-        scene?.flicker(500);
-        showSub('Mira turns around. The hallway is <em>empty</em>.');
-        await hold(3400);
-        showSub('Slowly, she looks back at the mirror.');
-        await hold(3000);
-      } else {
-        showSub('Mira doesn\'t move. Neither does the thing behind her.');
-        await hold(3600);
-      }
-      hideSub();
+  signal() { audio.hum(false); audio.radio(0); },
+  async signalAfter() { await fakeBuffer(); },
+  hear() { audio.heartVol = 1; audio.bpm = 110; },
+  async heart() {
+    // the subtitle never finishes. the film cuts out.
+    await wait(2300);
+    if (state.phase !== 'film') return;
+    body.classList.add('cut'); hideSub();
+    audio.deadAir(true);
+    await wait(rand(2200, 3400));
+    body.classList.remove('cut');
+    audio.deadAir(false);
+    hall.d = Math.max(hall.d, 0.55);
+    jumpScare('rot-face');
+    audio.heartVol = 0.55;
   },
-  smile() {
-    $('#mirror').classList.add('smile');
-    setTimeout(() => jumpScare(), 900);
+
+  // ---------- VI. The Photographer ----------
+  camera() { audio.stinger(); },
+  newphoto() { audio.scratch(0.3); },
+  yours() { audio.boom(undefined, 0.3); },
+  flash() { audio.shutter(); },
+  async flashAfter() {
+    await sure(400);
+    const f = $('#flash');
+    f.classList.remove('pop'); void f.offsetWidth; f.classList.add('pop');
+    hideSub();
+    // in the afterglow of the flash: her, right there
+    showStill('veil', { pos: '50% 35%', origin: '50% 35%', zoom: 1.6, kb: '6s', now: true });
+    stillEl.classList.add('flashlit');
+    await sure(1300);
+    jumpScare('glass');
+    await sure(900);
+    stillEl.classList.remove('flashlit');
+    hideStill();
   },
-  lullaby() { audio.hum(true); },
-  name() {
-    speak(`${name()}… ${name()}… I can see you.`, true);
-    whisper(`${name()}…`, 2600);
+
+  // ---------- VII. The Narrator ----------
+  narrator() {
+    state.ghostCursor = true;
+    speak(`I have been standing behind you the whole time, ${name()}.`, true);
+    hallStep(0.1);
   },
-  knows() {
-    audio.hum(false);
-    audio.silence(6);
-    scene?.setTargetDistance(1.1);
-    state.filmTarget = 1;
-    setTimeout(() => scene?.flicker(1400), 900);
-    setTimeout(() => whisper('She is right behind you.', 3000), 3200);
-  },
-  async knowsAfter() {
-    // final shot: her face slowly fills the screen… then she lunges
-    hideSub(); clearInsert();
-    showStill('lady', { pos: '50% 20%', origin: '50% 24%', zoom: 1.9, kb: '14s' });
-    audio.stinger();
-    await hold(5200);
-    showSub(`Goodnight, <span class="red">${name().replace(/[<>&]/g, '')}</span>.`, true);
+  noise() {},
+  async noiseAfter() {
+    hideSub();
+    humAllowed = true; humBtn.classList.add('ready');
+    showSub('<span class="hint">make noise. hold the button. don\'t stop.</span>');
+    let held = 0, t = 0;
+    while (t < 9000) {
+      await sure(100); t += 100;
+      if (state.humming) held += 100;
+      else if (t % 1500 === 0) hallStep(0.05, 220);
+    }
+    humAllowed = false; setHumming(false); humBtn.classList.remove('ready');
+    showSub(held > 6000 ? 'Good. <span class="red">Keep going.</span> You can never stop now.' : 'You stopped. <span class="red">I heard that.</span>');
     await hold(3400);
     hideSub();
-    jumpScare();
-    await hold(1600);
-    hideStill();
-    await hold(1200);
   },
-  herface() {
-    showStill('lady', { pos: '50% 18%', origin: '50% 22%', zoom: 1.5, kb: '12s' });
-    setTimeout(() => { audio.stinger(); subliminal(); }, 1400);
+  end() { audio.radio(0); },
+  async endAfter() {
+    audio.deadAir(true);
+    await sure(2500);
+    audio.deadAir(false);
   },
-  freezeAfter() {},
 };
+const AFTER = {
+  radios: FX.radiosAfter, thanks: FX.thanksAfter, corridor: FX.corridorAfter, why: FX.whyAfter,
+  signal: FX.signalAfter, flash: FX.flashAfter, noise: FX.noiseAfter, end: FX.endAfter,
+};
+
+/* ---------- the corridor: hum, or she walks ---------- */
+async function corridorSequence() {
+  hideSub();
+  hideStill();
+  hall.show = true;
+  humAllowed = true;
+  humBtn.classList.add('ready');
+  showSub('She only moves in the silence. <span class="hint">Hold to hum. Don\'t stop.</span>');
+  audio.bpm = 96;
+  let t = 0, quietFor = 0, learned = false, caught = false;
+  const LEN = 26000, LEARN = rand(11000, 15000);
+  while (t < LEN) {
+    await sure(100); t += 100;
+    if (!learned && t > LEARN) {
+      // the rule breaks: someone else is humming with you
+      learned = true;
+      audio.hum2(true);
+      state.ghostCursor = true;
+      showSub('Someone else is humming with you. <span class="red">She has learned the song.</span>');
+    }
+    if (state.humming && !learned) { quietFor = 0; continue; }
+    quietFor += 100;
+    const every = learned ? 1300 : 900;
+    if (quietFor >= every) {
+      quietFor = 0;
+      await hallStep(learned ? 0.08 : 0.1, 260);
+      if (hall.d >= 0.9) { caught = true; break; }
+    }
+  }
+  humAllowed = false; setHumming(false);
+  humBtn.classList.remove('ready');
+  audio.hum2(false);
+  hideSub();
+  if (caught) {
+    jumpScare('glass');
+    await sure(1300);
+    hall.d = 0.3;
+  } else {
+    hallEl.classList.add('cut');
+    await sure(1600);
+    hall.d = 0.25;
+    hallEl.classList.remove('cut');
+    whisper('not yet.', 2200);
+  }
+  await hold(800);
+}
+
+/* ---------- the fake "signal lost" ---------- */
+async function fakeBuffer() {
+  hideSub();
+  const box = $('#buffer'), pct = $('.b-pct', box);
+  audio.deadAir(true);
+  box.classList.add('show');
+  let p = 0;
+  const stallAt = Math.floor(rand(91, 99));
+  while (p < stallAt) {
+    await sure(rand(90, 420));
+    p = Math.min(stallAt, p + Math.floor(rand(1, 9)));
+    pct.textContent = `reconnecting… ${p}%`;
+  }
+  await sure(rand(1800, 3200));
+  pct.textContent = 'reconnecting… 99%';
+  await sure(700);
+  audio.deadAir(false);
+  box.classList.remove('show');
+  jumpScare('glass');
+  await sure(1200);
+  pct.textContent = 'reconnecting… 0%';
+}
 
 // a photographic shot that fills the screen behind the subtitles
 const stillEl = $('#still');
-const STILLS = { mira: 'assets/img/mira-window.jpg', lady: 'assets/img/lady.jpg' };
-function showStill(key, o = {}) {
+const KB = {
+  'rain-path': { pos: '50% 60%', origin: '45% 45%', zoom: 1.35, kb: '20s' },
+  mansion: { pos: '50% 45%', origin: '42% 88%', zoom: 1.4, kb: '18s' },
+  'church-night': { pos: '50% 40%', origin: '75% 20%', zoom: 1.35, kb: '22s' },
+  seance: { pos: '50% 40%', origin: '50% 55%', zoom: 1.5, kb: '18s' },
+  postmortem: { pos: '50% 55%', origin: '45% 62%', zoom: 1.55, kb: '16s' },
+  'stairs-rot': { pos: '50% 50%', origin: '30% 45%', zoom: 1.45, kb: '18s' },
+  hair: { pos: '20% 35%', origin: '24% 30%', zoom: 1.7, kb: '12s' },
+  ecto: { pos: '50% 30%', origin: '60% 30%', zoom: 1.45, kb: '18s' },
+  camera: { pos: '50% 50%', origin: '50% 42%', zoom: 1.7, kb: '12s' },
+};
+function showStill(key, o = KB[key] || {}) {
   const img = $('img', stillEl);
   stillEl.classList.remove('show');
   stillEl.className = key;
-  img.src = STILLS[key] || `assets/img/${key}.jpg`;
+  img.src = IMG(key);
   stillEl.style.setProperty('--pos', o.pos || '50% 40%');
   stillEl.style.setProperty('--origin', o.origin || '50% 50%');
   stillEl.style.setProperty('--zoom', o.zoom || 1.3);
@@ -488,76 +687,25 @@ function showStill(key, o = {}) {
   stillEl.style.setProperty('--dx', o.dx || '0');
   void stillEl.offsetWidth;
   stillEl.classList.add('show');
+  if (o.now) stillEl.classList.add('now');
 }
-function hideStill() { stillEl.classList.remove('show'); }
-// how the camera drifts over each photograph
-const KB = {
-  'rain-path': { pos: '50% 60%', origin: '45% 45%', zoom: 1.35, kb: '20s' },
-  mansion: { pos: '50% 45%', origin: '42% 88%', zoom: 1.4, kb: '18s' },
-  'door-light': { pos: '50% 40%', origin: '75% 25%', zoom: 1.3, kb: '20s' },
-  skull: { pos: '50% 45%', origin: '50% 40%', zoom: 1.6, kb: '10s' },
-  'factory-chair': { pos: '55% 60%', origin: '56% 72%', zoom: 1.45, kb: '24s' },
-  cloister: { pos: '50% 50%', origin: '52% 58%', zoom: 1.6, kb: '24s' },
-  'church-night': { pos: '50% 40%', origin: '75% 20%', zoom: 1.35, kb: '22s' },
-  'hands-house': { pos: '50% 45%', origin: '50% 70%', zoom: 1.4, kb: '16s' },
-};
-// warm the cache so every cut is instant
-function preloadStills() {
-  [...Object.keys(KB), 'lady', 'mira-window', 'brick-house', 'spire', 'chapel', 'forest-house'].forEach(k => { const i = new Image(); i.src = `assets/img/${k}.jpg`; });
-}
+function hideStill() { stillEl.classList.remove('show', 'now', 'flashlit'); }
 
-const AFTER = { knock: FX.knockAfter, feet: FX.feetAfter, past: FX.pastAfter, knows: FX.knowsAfter };
-
-/* ---------- polaroids ---------- */
-function lady(x, y, s) {
-  return `<g transform="translate(${x} ${y}) scale(${s})">
-    <path d="M-13 0 L-6 -108 L6 -108 L13 0Z" fill="#e8e1d2"/>
-    <path d="M-6 -104 L-17 -22 M6 -104 L17 -22" stroke="#e8e1d2" stroke-width="3.5" stroke-linecap="round"/>
-    <rect x="-2.5" y="-122" width="5" height="16" fill="#e8e1d2"/>
-    <ellipse cx="0" cy="-133" rx="9" ry="13" fill="#efe9dd"/>
-    <path d="M-10 -136 C -10 -152 10 -152 10 -136 L 12 -96 L 7 -96 L 6 -128 C 3 -134 -3 -134 -6 -128 L -7 -96 L -12 -96Z" fill="#111"/>
-    <ellipse cx="-3.4" cy="-134" rx="2.2" ry="3" fill="#000"/><ellipse cx="3.4" cy="-134" rx="2.2" ry="3" fill="#000"/>
-  </g>`;
-}
-function person(x, h, w, c) {
-  return `<g fill="${c}"><circle cx="${x}" cy="${200 - h - w * 0.55}" r="${w * 0.42}"/><rect x="${x - w / 2}" y="${200 - h}" width="${w}" height="${h}" rx="${w / 3}"/></g>`;
-}
-function photo(i) {
-  const bg = `<defs><linearGradient id="pg${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cbbd9e"/><stop offset=".62" stop-color="#9b8a6c"/><stop offset=".63" stop-color="#5b4f3c"/><stop offset="1" stop-color="#3a3226"/></linearGradient></defs>
-    <rect width="200" height="200" fill="url(#pg${i})"/>
-    <path d="M120 124 L120 84 L150 62 L180 84 L180 124Z" fill="#6e624d"/><rect x="142" y="98" width="12" height="26" fill="#3b3427"/>`;
-  const fam = [person(46, 62, 22, '#2a241c'), person(78, 78, 26, '#1f1a14'), person(108, 40, 18, '#30291f')].join('');
-  if (i === 0) return bg + lady(170, 128, 0.32) + fam;
-  if (i === 1) return bg + lady(150, 140, 0.55) + fam;
-  if (i === 2) return bg + fam + lady(128, 210, 1.05);
-  return `<rect width="200" height="200" fill="#0e0c0a"/>
-    <image href="assets/img/lady.jpg" x="-170" y="-70" width="540" height="667" preserveAspectRatio="xMidYMid slice"/>`;
-}
-const captions = ['Summer, 1961', 'Christmas, 1979', "Agnes' 70th, 1998", 'no date'];
-const backs = ['who is the lady at the back?', 'she is closer. nobody saw her.', 'Agnes circled her face. Then scratched it out.', 'WHO TOOK THIS PHOTO?'];
-$('#photos').innerHTML = captions.map((c, i) =>
-  `<figure class="polaroid${i === 3 ? ' last' : ''}" style="--r:${[-4, 3, -2, 5][i]}deg"><svg viewBox="0 0 200 200" aria-hidden="true">${photo(i)}</svg><figcaption>${c}</figcaption><div class="back">${backs[i]}</div></figure>`
+/* ---------- the attic box: real spirit photographs ---------- */
+const PHOTOS = [
+  { k: 'spirit-1', cap: 'c. 1872', back: 'listening' },
+  { k: 'spirit-2', cap: 'c. 1871', back: 'listening' },
+  { k: 'spirit-3', cap: 'c. 1868', back: 'listening' },
+  { k: 'doll', cap: 'no date', back: 'WHO TOOK THIS?', last: true },
+];
+$('#photos').innerHTML = PHOTOS.map((p, i) =>
+  `<figure class="polaroid${p.last ? ' last' : ''}" style="--r:${[-4, 3, -2, 5][i]}deg"><img src="${IMG(p.k)}" alt=""><figcaption>${p.cap}</figcaption><div class="back">${p.back}</div></figure>`
 ).join('');
-$$('.polaroid').forEach(p => p.addEventListener('click', () => {
+$$('#photos .polaroid').forEach(p => p.addEventListener('click', () => {
   p.classList.toggle('flip');
   audio.scratch(0.15);
-  if (p.classList.contains('last') && p.classList.contains('flip') && !p.dataset.trapped) { p.dataset.trapped = '1'; setTimeout(jumpScare, 700); }
+  if (p.classList.contains('last') && p.classList.contains('flip') && !p.dataset.trapped) { p.dataset.trapped = '1'; setTimeout(() => jumpScare('doll'), 700); }
 }));
-
-/* ---------- tally marks ---------- */
-(function buildTally() {
-  let html = '';
-  for (let i = 0; i < 40; i++) {
-    const group = Math.floor(i / 5), k = i % 5;
-    const gx = (group % 4) * 120 + 22, gy = Math.floor(group / 4) * 110 + 12;
-    let x1, y1, x2, y2;
-    if (k < 4) { x1 = gx + k * 19 + rand(-3, 3); y1 = gy + rand(-4, 4); x2 = gx + k * 19 + rand(-6, 6); y2 = gy + 84 + rand(-4, 4); }
-    else { x1 = gx - 10 + rand(-3, 3); y1 = gy + 70; x2 = gx + 72; y2 = gy + 12 + rand(-4, 4); }
-    const cx = (x1 + x2) / 2 + rand(-5, 5), cy = (y1 + y2) / 2 + rand(-5, 5);
-    html += `<path class="mark${i === 39 ? ' m40' : ''}" style="--i:${i}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/>`;
-  }
-  $('#tally').innerHTML = html;
-})();
 
 /* =========================================================
    EFFECTS
@@ -567,6 +715,7 @@ function pageFlicker(ms = 800) {
   audio.buzz(ms);
   if (reduceMotion) return;
   body.classList.add('flicker');
+  hallEl.classList.remove('flick'); void hallEl.offsetWidth; hallEl.classList.add('flick');
   clearTimeout(flickerTimer);
   flickerTimer = setTimeout(() => body.classList.remove('flicker'), ms);
 }
@@ -601,13 +750,14 @@ function speak(text, creepy = false) {
 function narrate(text) { return state.narrator ? speak(text) : null; }
 
 const scareEl = $('#scare');
-function jumpScare() {
+const scareFace = $('.face', scareEl);
+function jumpScare(face = 'glass') {
   state.scareCount++;
+  audio.deadAir(false);
   audio.screech();
-  scene?.scare(1100);
-  scene?.pullCloser(1.6);
   navigator.vibrate?.([90, 40, 220]);
   if (reduceMotion) { whisper('SHE IS BEHIND YOU', 2500); return; }
+  scareFace.src = IMG(face);
   scareEl.classList.remove('show');
   void scareEl.offsetWidth;
   scareEl.classList.add('show');
@@ -615,56 +765,73 @@ function jumpScare() {
   setTimeout(() => { scareEl.classList.remove('show'); body.classList.remove('shake'); }, 1000);
 }
 
-async function startBlackout() {
-  state.blackout = true;
-  body.classList.add('blackout');
-  audio.hum(false);
-  audio.powerDown();
-  audio.silence(12);
-  scene?.setLights(false);
-  await wait(1400);
-  if (!state.blackout) return;
-  strike(); audio.thunder();
-  await wait(3800);
-  if (state.blackout) strike();
+/* ---------- a scare nobody announced: on a random, calm line ---------- */
+const ambush = { ci: -1, bi: -1 };
+function pickAmbush(from) {
+  // chapters I, II, IV or VI, on a line with no effect of its own
+  const pool = [];
+  CHAPTERS.forEach((ch, ci) => { if ([0, 1, 3, 5].includes(ci) && ci >= from) ch.beats.forEach((b, bi) => { if (!b.fx && !b.insert && bi > 0) pool.push([ci, bi]); }); });
+  const [ci, bi] = pool[Math.floor(Math.random() * pool.length)] || [-1, -1];
+  ambush.ci = ci; ambush.bi = bi;
 }
-async function endBlackout() {
-  pageFlicker(900);
-  await hold(900);
-  scene?.setLights(true);
-  scene?.pullCloser(3);
-  body.classList.remove('blackout');
-  state.blackout = false;
-}
-function strike() {
-  if (reduceMotion) return;
-  const l = $('#lightning');
-  l.classList.remove('strike'); void l.offsetWidth; l.classList.add('strike');
+async function deadAirAmbush() {
+  await wait(rand(1400, 2600));
+  if (state.phase !== 'film' || state.paused) return;
+  audio.deadAir(true);
+  await wait(rand(1500, 2300));
+  if (state.phase !== 'film') { audio.deadAir(false); return; }
+  hall.d = Math.max(hall.d, 0.45);
+  jumpScare(['rot-face', 'hair', 'doll'][Math.floor(Math.random() * 3)]);
 }
 
-/* ---------- end credits ---------- */
+/* ---------- end credits, interrupted ---------- */
 async function endCredits() {
   state.phase = 'credits';
+  hall.show = false;
+  hideStill();
   await hold(2500);
   const roll = $('#credits .roll');
-  const n = name();
-  roll.innerHTML = `<h3>HOLLOWMERE</h3>
+  const n = esc(name());
+  roll.innerHTML = `<h3>THE SILENCE</h3>
     <p>a MovieGen AI original</p><div class="gap"></div>
-    <p>Mira ······ <b>herself</b></p><p>Agnes ······ <b>(deceased)</b></p>
-    <p>The Lady in the Wall ······ <b>herself</b></p><p>${n.replace(/[<>&]/g, '')} ······ <b>the next one</b></p>
-    <div class="gap"></div><p>Written ······ <b>in the walls</b></p><p>Lullaby ······ <b>hummed by Agnes</b></p>
-    <p>Sound ······ <b>generated live, only for you</b></p><p>Lighting ······ <b>failed at 3:07 a.m.</b></p>
-    <div class="gap"></div><p>No mirrors were uncovered during production.</p><p>Except one.</p>
-    <div class="gap"></div><p>She is still humming.</p>`;
+    <p>Mira ······ <b>herself</b></p><p>Agnes ······ <b>(forty days)</b></p>
+    <p>The Woman in the Photographs ······ <b>herself</b></p><p>${n} ······ <b>the next one</b></p>
+    <div class="gap"></div><p>Photography ······ <b>someone standing very close</b></p><p>Lullaby ······ <b>hummed by Agnes</b></p>
+    <p>Sound ······ <b>forty radios, generated live, only for you</b></p>
+    <div class="gap"></div><p>The spirit photographs in this film are real.</p><p>The people in them are not alive.</p>
+    <div class="gap"></div><p>Photographs used under Creative Commons and public-domain terms.</p><p>Full credits in CREDITS.md</p>
+    <div class="gap"></div><p>Thank you for watching.</p><p>You can stop making noise now.</p>`;
   $('#credits').classList.add('show');
   audio.hum(true);
-  await hold(24000);
+  await hold(rand(11000, 14000));
+  // …no. it isn't over.
+  const r = $('#credits .roll');
+  r.style.animationPlayState = 'paused';
   audio.hum(false);
+  audio.deadAir(true);
+  await sure(2600);
   $('#credits').classList.remove('show');
+  audio.deadAir(false);
+  showSub('You didn\'t think it was over?', true);
+  audio.whisper();
+  state.ghostCursor = true;
+  await sure(3200);
+  hideSub();
+  // she takes your photograph
+  audio.shutter();
+  await sure(1000);
+  const f = $('#flash'); f.classList.remove('pop'); void f.offsetWidth; f.classList.add('pop');
+  hall.show = true; hall.d = 0.62; setHall('hall-long', { ghost: true });
+  const now = new Date();
+  showSub(`${n} · ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · <span class="red">the 41st</span>`, true);
+  await sure(4200);
+  hideSub();
+  r.style.animationPlayState = '';
   $('#finale').classList.add('show');
+  hall.show = false;
   $('#hud-ch').textContent = 'THE END?';
   state.phase = 'end';
-  setTimeout(() => whisper(`Goodnight, ${n}.`, 3000), 2500);
+  setTimeout(() => whisper(`Goodnight, ${name()}.`, 3000), 2500);
 }
 
 /* ---------- eyes in the dark ---------- */
@@ -672,11 +839,11 @@ const eyesBox = $('#eyes');
 const pairs = [];
 function spawnEyes() {
   if (state.phase !== 'film' || document.hidden || state.paused) return;
-  if (pairs.length >= 1 + Math.floor(state.film * 5)) return;
-  const s = rand(10, 24);
+  if (pairs.length >= 1 + Math.floor(state.film * 4)) return;
+  const s = rand(10, 22);
   let x, y, tries = 0;
-  do { x = rand(20, innerWidth - 3 * s - 20); y = rand(innerHeight * 0.12, innerHeight * 0.72); tries++; }
-  while (Math.hypot(x - state.fx, y - state.fy) < state.fr * 1.8 && tries < 25);
+  do { x = rand(20, innerWidth - 3 * s - 20); y = rand(innerHeight * 0.14, innerHeight * 0.72); tries++; }
+  while ((Math.hypot(x - state.fx, y - state.fy) < state.fr * 1.8 || nearBlessing(x, y, 220)) && tries < 25);
   const el = document.createElement('div');
   el.className = 'eyes';
   el.style.cssText = `left:${x}px;top:${y}px;--s:${s}px;--gap:${(s * 0.8).toFixed(1)}px;--tilt:${rand(-12, 12).toFixed(1)}deg`;
@@ -685,7 +852,7 @@ function spawnEyes() {
   requestAnimationFrame(() => el.classList.add('on'));
   pairs.push({ el, x: x + s, y, born: performance.now(), life: rand(7000, 14000), dead: false });
 }
-setInterval(spawnEyes, 2400);
+// (the old cartoon eyes are retired — the photographs do the work now)
 function updateEyes(now) {
   for (let i = pairs.length - 1; i >= 0; i--) {
     const p = pairs[i];
@@ -705,10 +872,17 @@ function updateEyes(now) {
   }
 }
 
+/* ---------- the blessing in the corner: nothing of hers goes near it ---------- */
+const blessing = $('#blessing');
+function nearBlessing(x, y, r = 160) {
+  const b = blessing.getBoundingClientRect();
+  return Math.hypot(x - (b.left + b.width / 2), y - (b.top + b.height / 2)) < r;
+}
+
 /* ---------- hero letters + drips ---------- */
 const title = $('#title');
-title.innerHTML = [...title.textContent].map(c => `<span>${c}</span>`).join('');
-const letters = $$('span', title);
+title.innerHTML = [...title.textContent].map(c => c === ' ' ? '<span class="sp">&nbsp;</span>' : `<span>${c}</span>`).join('');
+const letters = $$('span:not(.sp)', title);
 setInterval(() => {
   if (Math.random() < 0.5) return;
   const l = letters[Math.floor(Math.random() * letters.length)];
@@ -728,45 +902,44 @@ for (let i = 0; i < 16; i++) {
 }
 const layers = $$('.hero .layer').map(el => ({ el, speed: +el.dataset.speed || 0, depth: +el.dataset.depth || 0 }));
 
-/* ---------- ambient flickers + dashes ---------- */
+/* ---------- ambient: the lights stutter, and each time she is a little closer ---------- */
 (function ambient() {
   setTimeout(() => {
-    if (state.phase === 'film' && !state.blackout && !state.paused && !document.hidden && scene) {
-      Math.random() < 0.3 && state.film > 0.2 ? scene.dash() : scene.flicker(rand(400, 900));
+    if (state.phase === 'film' && !state.paused && !document.hidden && hall.show && !stillEl.classList.contains('show')) {
+      Math.random() < 0.55 ? hallStep(rand(0.02, 0.05), rand(160, 420)) : pageFlicker(rand(400, 900));
     }
     ambient();
-  }, rand(9000, 18000));
+  }, rand(7000, 16000));
 })();
 
 /* =========================================================
    CONTROLS
    ========================================================= */
 const ppBtn = $('#pp');
+let pauseTrap = 0;
 function setPaused(p) {
   if (state.phase === 'gate') return;
   state.paused = p;
+  if (p) setHumming(false);
   body.classList.toggle('paused', p);
   ppBtn.textContent = p ? '▶' : '❚❚';
   ppBtn.setAttribute('aria-label', p ? 'Play' : 'Pause');
   if ('speechSynthesis' in window) p ? speechSynthesis.pause() : speechSynthesis.resume();
   clearTimeout(pauseTrap);
   if (p) {
-    setTimeout(() => { if (state.paused) whisper('Why did you stop?', 3000); }, 4000);
-    // TRAP: stay paused and she fades in behind the pause screen
+    setTimeout(() => { if (state.paused) whisper('It is very quiet when you pause.', 3000); }, 4000);
+    // TRAP: a paused film is a silent film. she likes silent films.
     pauseTrap = setTimeout(() => {
       if (!state.paused || state.phase !== 'film') return;
-      showStill('lady', { pos: '50% 20%', origin: '50% 24%', zoom: 1.25, kb: '30s' });
+      showStill('veil', { pos: '50% 30%', origin: '50% 30%', zoom: 1.25, kb: '30s' });
       body.classList.add('pausetrap');
-      audio.hum(true);
     }, 9000);
   } else if (body.classList.contains('pausetrap')) {
     body.classList.remove('pausetrap');
     hideStill();
-    audio.hum(false);
-    jumpScare();
+    jumpScare('glass');
   }
 }
-let pauseTrap = 0;
 ppBtn.addEventListener('click', () => setPaused(!state.paused));
 // TRAP: skip too fast and she makes you pay
 let skips = [];
@@ -777,19 +950,20 @@ $('#skip').addEventListener('click', () => {
   skips = skips.filter(t => now - t < 6000).concat(now);
   if (skips.length >= 4 && state.phase === 'film') {
     skips = [];
-    jumpScare();
-    setTimeout(() => whisper("Stop rushing. She likes slow readers.", 3200), 1100);
+    jumpScare('rot-face');
+    setTimeout(() => whisper('Slow down. She likes slow readers.', 3200), 1100);
   }
 });
 
 /* =========================================================
    HIDDEN TRAPS
    ========================================================= */
-// subliminal single frames of her face
-function subliminal() {
+// single subliminal frames
+function subliminal(k) {
   if (reduceMotion) return;
   const s = $('#subframe');
-  s.style.backgroundImage = `url(assets/img/${Math.random() < 0.4 ? 'skull' : 'lady'}.jpg)`;
+  k = k || ['rot-face', 'doll', 'hair', 'ecto', 'glass'][Math.floor(Math.random() * 5)];
+  s.style.setProperty('--sf', `url(${new URL(IMG(k), document.baseURI).href})`);
   s.classList.remove('on'); void s.offsetWidth; s.classList.add('on');
   audio.boom(undefined, 0.35);
 }
@@ -797,20 +971,20 @@ function subliminal() {
   setTimeout(() => {
     if (state.phase === 'film' && !state.paused && !document.hidden && Math.random() < 0.55) subliminal();
     subliminalLoop();
-  }, rand(25000, 50000));
+  }, rand(22000, 45000));
 })();
 
-// lurkers: her face waits in the dark at the edge of the frame.
-// you only see it in your flashlight — hold the light on her and she lunges.
+// lurkers: a face waits in the dark at the edge of the frame. hold your light on it and it lunges.
 const lurker = $('#lurker');
 const lurk = { active: false, x: 0, y: 0, lit: 0, count: 0 };
 function spawnLurker() {
-  if (lurk.active || state.phase !== 'film' || state.paused || state.blackout || lurk.count >= 5) return;
+  if (lurk.active || state.phase !== 'film' || state.paused || lurk.count >= 5) return;
   lurk.active = true; lurk.lit = 0; lurk.count++;
   const side = Math.random() < 0.5 ? 'left' : 'right';
   const w = Math.min(260, innerWidth * 0.22);
   lurk.x = side === 'left' ? w * 0.35 : innerWidth - w * 0.35;
-  lurk.y = rand(innerHeight * 0.2, innerHeight * 0.6);
+  // never in the blessed corner
+  lurk.y = rand(innerHeight * (side === 'left' ? 0.38 : 0.2), innerHeight * 0.66);
   lurker.style.width = w + 'px';
   lurker.style.left = (lurk.x - w / 2) + 'px';
   lurker.style.top = (lurk.y - w * 0.6) + 'px';
@@ -825,17 +999,42 @@ function updateLurker(dt) {
     if (lurk.lit === 0) audio.whisper();
     lurk.lit += dt;
     lurker.classList.add('seen');
-    if (lurk.lit > 0.7) {
-      lurk.active = false; lurker.className = '';
-      jumpScare();
-    }
+    if (lurk.lit > 0.7) { lurk.active = false; lurker.className = ''; jumpScare('hair'); }
   } else lurk.lit = Math.max(0, lurk.lit - dt * 0.5);
 }
+
+// the other cursor: it follows you, a second behind. sometimes it stops following.
+const ghostCur = $('#ghostcursor');
+const trail = [];
+const gc = { x: -100, y: -100, frozen: 0, nextFreeze: performance.now() + 9000 };
+function updateGhostCursor(now) {
+  const on = state.ghostCursor && (state.phase === 'film' || state.phase === 'credits') && !isTouch;
+  ghostCur.classList.toggle('on', on);
+  if (!on) return;
+  trail.push([now, state.tx, state.ty]);
+  while (trail.length && now - trail[0][0] > 1300) trail.shift();
+  if (now > gc.nextFreeze && !gc.frozen) { gc.frozen = now + rand(2500, 4500); gc.nextFreeze = now + rand(12000, 22000); }
+  if (gc.frozen && now > gc.frozen) gc.frozen = 0;
+  if (!gc.frozen && trail.length) { gc.x = trail[0][1]; gc.y = trail[0][2]; }
+  // it will not go near the blessing
+  if (nearBlessing(gc.x, gc.y, 140)) {
+    const b = blessing.getBoundingClientRect();
+    const ang = Math.atan2(gc.y - b.top, gc.x - b.left);
+    gc.x = b.left + Math.cos(ang) * 150; gc.y = b.top + Math.sin(ang) * 150;
+  }
+  ghostCur.style.transform = `translate(${gc.x.toFixed(1)}px, ${gc.y.toFixed(1)}px)`;
+}
+
 addEventListener('keydown', e => {
   if (!state.entered || e.target.matches('input')) return;
-  if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); setPaused(!state.paused); }
+  if (e.key === ' ' && !e.target.matches('button')) {
+    e.preventDefault();
+    if (humAllowed) { if (!e.repeat) setHumming(true); return; }
+    setPaused(!state.paused);
+  }
   if (e.key === 'ArrowRight') { skipFlag = true; }
 });
+addEventListener('keyup', e => { if (e.key === ' ') setHumming(false); });
 const narrBtn = $('#narr');
 narrBtn.addEventListener('click', () => {
   state.narrator = !state.narrator;
@@ -860,17 +1059,20 @@ soundBtn.addEventListener('click', () => {
   if (muted && 'speechSynthesis' in window) speechSynthesis.cancel();
   soundBtn.setAttribute('aria-pressed', String(!muted));
   soundBtn.textContent = muted ? '○ sound off' : '◉ sound on';
+  // muting the film is the one thing you must never do
+  if (muted && state.phase === 'film') setTimeout(() => { if (audio.muted) { whisper('Thank you for the quiet.', 3000); hallStep(0.12); } }, 2500);
 });
 
 /* ---------- finale ---------- */
 $('#trailer').addEventListener('click', () => {
-  jumpScare();
+  jumpScare('rot-face');
   setTimeout(() => whisper("The trailer isn't ready. But she is.", 3200), 1100);
 });
 $('#lights').addEventListener('click', () => {
-  if (reduceMotion) { whisper('No.', 2000); return; }
-  body.classList.add('whiteout');
-  setTimeout(() => { body.classList.remove('whiteout'); pageFlicker(1000); whisper('No.', 2200); audio.boom(); }, 2200);
+  audio.radio(0.6);
+  whisper('Good. Never switch it off.', 2600);
+  setTimeout(() => { audio.radio(0); audio.deadAir(true); }, 4200);
+  setTimeout(() => { audio.deadAir(false); jumpScare('glass'); }, 6400);
 });
 $('#again').addEventListener('click', () => location.reload());
 
@@ -895,7 +1097,7 @@ addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { state.tx
 
 /* ---------- leaving the tab ---------- */
 const realTitle = document.title;
-const AWAY = ['come back…', "she's waiting.", "don't leave me in the dark", 'I can still see you'];
+const AWAY = ['it\'s so quiet…', 'she can hear you now.', 'come back and make some noise', 'I can still hear you'];
 let awayTimer = 0, autoPaused = false;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -908,12 +1110,12 @@ document.addEventListener('visibilitychange', () => {
     clearInterval(awayTimer);
     document.title = realTitle;
     audio.suspend(false);
-    if (autoPaused) { autoPaused = false; setPaused(false); whisper('You came back.', 2500); }
+    if (autoPaused) { autoPaused = false; setPaused(false); whisper('You came back. I moved while you were gone.', 3000); hallStep(0.1); }
   }
 });
 
 const ctxmsg = $('#ctxmsg');
-const CTX = ['There is no escape from Hollowmere.', 'Nice try.', 'She took the menu.', 'Nothing to inspect here. Only her.'];
+const CTX = ['There is no menu in the silence.', 'Nice try.', 'She took the menu.', 'Shh.'];
 addEventListener('contextmenu', e => {
   if (!state.entered) return;
   e.preventDefault();
@@ -928,10 +1130,8 @@ addEventListener('contextmenu', e => {
    FRAME LOOP
    ========================================================= */
 const cursor = $('#cursor');
-const canvas3d = $('#scene');
 const tlFill = $('#tl-fill');
 const hudDist = $('#hud-dist');
-const refYou = $('.ref-you');
 const grain = $('#grain');
 const grainTiles = Array.from({ length: 4 }, () => {
   const c = document.createElement('canvas'); c.width = c.height = 160;
@@ -954,14 +1154,13 @@ function frame(now) {
   state.fx += (state.tx - state.fx) * Math.min(1, dt * 9);
   state.fy += (state.ty - state.fy) * Math.min(1, dt * 9);
   const jitter = Math.sin(now * 0.013) * 3 + Math.sin(now * 0.031) * 2;
-  const baseR = isTouch ? 170 : 240;
-  const targetR = state.blackout ? 75 + Math.sin(now * 0.04) * 8 + Math.random() * 8 : baseR + jitter;
-  state.fr += (targetR - state.fr) * Math.min(1, dt * (state.blackout ? 12 : 3));
+  const baseR = isTouch ? 190 : 270;
+  const targetR = state.quiet ? 120 + jitter : baseR + jitter;
+  state.fr += (targetR - state.fr) * Math.min(1, dt * 3);
 
-  // the film's own clock walks the camera forward
   if (!state.paused) state.film += (state.filmTarget - state.film) * Math.min(1, dt * 0.35);
   const inFilm = state.phase === 'film' || state.phase === 'credits' || state.phase === 'end';
-  const dark = state.blackout ? 0.985 : stillEl.classList.contains('show') ? 0.42 : inFilm ? 0.72 : 0.4;
+  const dark = stillEl.classList.contains('show') ? 0.4 : inFilm ? 0.62 : 0.4;
   state.darkTarget += (dark - state.darkTarget) * Math.min(1, dt * 4);
 
   root.style.setProperty('--fx', state.fx.toFixed(1) + 'px');
@@ -970,7 +1169,7 @@ function frame(now) {
   root.style.setProperty('--dark', state.darkTarget.toFixed(3));
   root.style.setProperty('--burn', state.film.toFixed(3));
   cursor.style.transform = `translate(${state.tx}px, ${state.ty}px)`;
-  canvas3d.style.opacity = inFilm ? '1' : '0';
+  hallEl.style.visibility = inFilm ? 'visible' : 'hidden';
   tlFill.style.width = (state.film * 100).toFixed(2) + '%';
 
   // cold open: slow push-in on the house, with mouse parallax
@@ -984,20 +1183,11 @@ function frame(now) {
     });
   }
 
-  // the reflection copies you… until it doesn't
-  if (state.mirrorFollow && refYou) {
-    const mx = state.fx / innerWidth - 0.5;
-    refYou.style.transform = `translateX(${(-mx * 60).toFixed(1)}px)`;
-  }
-
-  if (scene) {
-    scene.setProgress(state.film);
-    scene.setMouse(state.fx / innerWidth * 2 - 1, state.fy / innerHeight * 2 - 1);
-    if (state.filmTarget < 0.99) scene.setTargetDistance(1.6 + 24 * Math.pow(1 - state.film, 1.3));
-  }
-  if (state.entered) audio.setTension(state.film);
+  if (inFilm) placeHall(now);
+  if (state.entered) audio.setTension(Math.max(state.film, hall.d));
   updateEyes(now);
   updateLurker(dt);
+  updateGhostCursor(now);
 
   if (frameN % 2 === 0) {
     grain.style.backgroundImage = grainTiles[(frameN / 2) % 4];
@@ -1005,13 +1195,16 @@ function frame(now) {
   }
 
   if (frameN % 8 === 0) {
-    const dist = scene ? scene.getDistance() : 1.6 + 24 * Math.pow(1 - state.film, 1.3);
-    const close = inFilm && (dist < 2.2 || (state.scareCount > 0 && state.film > 0.95));
-    hudDist.textContent = !inFilm ? 'she is far away' : close ? 'she is behind you' : `she is ${dist.toFixed(1)} m away`;
-    hudDist.classList.toggle('close', close);
+    const label = !inFilm ? 'the house is loud'
+      : audio.dead || state.quiet ? 'SILENCE — she can hear you'
+      : state.humming ? 'you are humming'
+      : hall.d > 0.7 ? 'too quiet. she is close'
+      : hall.d > 0.35 ? 'quiet' : 'the house is loud';
+    hudDist.textContent = label;
+    hudDist.classList.toggle('close', audio.dead || state.quiet || hall.d > 0.7);
   }
 }
 requestAnimationFrame(frame);
 
-console.log('%cHOLLOWMERE', 'font:900 40px serif;color:#c1121f;text-shadow:0 0 10px #f00');
-console.log('%cYou opened the console. She noticed.', 'font:16px serif;color:#999');
+console.log('%cTHE SILENCE', 'font:900 40px serif;color:#c1121f;text-shadow:0 0 10px #f00');
+console.log('%cYou opened the console. It is very quiet in here. She noticed.', 'font:16px serif;color:#999');

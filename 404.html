@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>This room does not exist — HOLLOWMERE</title>
+<title>This room does not exist — THE SILENCE</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
 <style>
   html, body { height: 100%; margin: 0; background: #000; color: #e9e1d3; font-family: 'IM Fell English', Georgia, serif; }
@@ -15,15 +15,17 @@
   a:hover { background: #8a0303; }
   .eyes { position: fixed; top: 22%; left: 12%; display: flex; gap: 14px; animation: b 5s infinite; }
   .eyes i { width: 18px; height: 9px; border-radius: 50%; background: radial-gradient(circle, #000 0 15%, #ffe7a8 16% 24%, #e2560c 25% 45%, transparent 60%); }
+  #blessing { position: fixed; left: 8px; top: 4px; z-index: 2147483647; pointer-events: none; display: flex; gap: 6px; font: 10px/1 system-ui, sans-serif; color: rgba(244,214,140,.78); }
   @keyframes b { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.05); } }
 </style>
 </head>
 <body>
+  <div id="blessing" aria-label="Blessing: a cross, and Om Namah Shivaya"><span>✝</span><span>🔱 ॐ नमः शिवाय</span></div>
   <div class="eyes"><i></i><i></i></div>
   <div>
     <h1>404</h1>
-    <p>This room doesn't exist.<br>Then who is humming in it?</p>
-    <a href="/">Run back to the hallway</a>
+    <p>This room doesn't exist.<br>It is very quiet in here.<br>She can hear you.</p>
+    <a href="/">Run back. Make some noise.</a>
   </div>
 </body>
 </html>
