@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>This room does not exist — HOLLOWMERE</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  html, body { height: 100%; margin: 0; background: #000; color: #e9e1d3; font-family: 'IM Fell English', Georgia, serif; }
+  body { display: grid; place-items: center; text-align: center; overflow: hidden; }
+  h1 { font-family: 'Cinzel', serif; font-size: clamp(5rem, 22vw, 14rem); margin: 0; color: #c1121f; text-shadow: 0 0 60px rgba(193,18,31,.7); animation: f 3s infinite steps(1); }
+  @keyframes f { 0%, 100% { opacity: 1; } 47% { opacity: .1; } 49% { opacity: 1; } 80% { opacity: .4; } 81% { opacity: 1; } }
+  p { font-size: 1.4rem; font-style: italic; color: #9b9286; margin: .5rem 1rem 2rem; }
+  a { color: #e9e1d3; letter-spacing: .3em; text-transform: uppercase; font-size: .8rem; border: 1px solid #8a0303; padding: .9rem 1.4rem; text-decoration: none; }
+  a:hover { background: #8a0303; }
+  .eyes { position: fixed; top: 22%; left: 12%; display: flex; gap: 14px; animation: b 5s infinite; }
+  .eyes i { width: 18px; height: 9px; border-radius: 50%; background: radial-gradient(circle, #000 0 15%, #ffe7a8 16% 24%, #e2560c 25% 45%, transparent 60%); }
+  @keyframes b { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.05); } }
+</style>
+</head>
+<body>
+  <div class="eyes"><i></i><i></i></div>
+  <div>
+    <h1>404</h1>
+    <p>This room doesn't exist.<br>Then who is humming in it?</p>
+    <a href="/">Run back to the hallway</a>
+  </div>
+</body>
+</html>
