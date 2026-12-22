@@ -30,8 +30,9 @@ come from William H. Mumler, who was famous for faking them.
 | `cc/spirit-1.jpg` | [Mumler (Lincoln).jpg](https://commons.wikimedia.org/wiki/File:Mumler_(Lincoln).jpg) | William H. Mumler | Public domain |
 | `cc/spirit-2.jpg` | [Mumler (Dow).jpg](https://commons.wikimedia.org/wiki/File:Mumler_(Dow).jpg) | William H Mumler | Public domain |
 | `cc/spirit-3.jpg` | [Mrs. Jennie H. Conant c. 1868.jpg](https://commons.wikimedia.org/wiki/File:Mrs._Jennie_H._Conant_c._1868.jpg) | William H. Mumler (1832-1884) | Public domain |
+| `cc/door-l.jpg`, `cc/door-r.jpg` | [Detail of Church Door and Cart - Selcuk - Turkey (5754997450).jpg](https://commons.wikimedia.org/wiki/File:Detail_of_Church_Door_and_Cart_-_Selcuk_-_Turkey_(5754997450).jpg) | Adam Jones from Kelowna, BC, Canada | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |
 
-The adapted versions of the CC BY-SA images (`cc/hall-long.jpg`, `cc/glass.jpg` and `cc/doll.jpg`) are shared
+The adapted versions of the CC BY-SA images (`cc/hall-long.jpg`, `cc/glass.jpg`, `cc/doll.jpg` and the cropped door halves `cc/door-l.jpg` / `cc/door-r.jpg`) are shared
 under the same licence, CC BY-SA 2.0.
 
 THE SILENCE does not claim ownership of any of these photographs. To have one credited differently or removed,
