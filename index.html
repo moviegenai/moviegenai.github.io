@@ -94,6 +94,7 @@
 
 <!-- ============ HERO (parallax) ============ -->
 <section class="hero" id="top">
+  <div class="layer photo" data-speed="0.3" data-depth="18"></div>
   <div class="layer sky" data-speed="0.7" data-depth="6">
     <div class="stars"></div>
     <div class="moon"></div>
@@ -169,14 +170,14 @@
 </section>
 
 <!-- ============ CHAPTER I ============ -->
-<section class="chapter" data-ch="1" data-label="I — The Inheritance">
+<section class="chapter" data-ch="1" data-bg="rain-path" data-label="I — The Inheritance">
   <span class="scrawl" style="top:38%;left:58%">SHE HUMS</span>
   <span class="scrawl" style="top:72%;left:4%;transform:rotate(9deg)">LIGHTS ON</span>
   <div class="story">
     <p class="ch-num">Chapter I</p>
     <h2 class="ch-title" data-text="The Inheritance">The Inheritance</h2>
-    <p class="line">Mira was nine the last time she saw Hollowmere.</p>
-    <p class="line">Now her grandmother Agnes is dead, and the house is <em>hers</em>.</p>
+    <p class="line" data-still="rain-path">Mira was nine the last time she saw Hollowmere.</p>
+    <p class="line" data-still="mansion">Now her grandmother Agnes is dead, and the house is <em>hers</em>.</p>
     <p class="line">Every mirror is draped in black cloth. Every bulb is new. Every light switch is taped in the <span class="red">ON</span> position.</p>
     <p class="line">On the kitchen table, a note in Agnes's trembling hand:</p>
     <blockquote class="line note" data-fx="note"><span data-type>“Never let the lights go out. She only moves in the dark.”</span></blockquote>
@@ -184,7 +185,7 @@
 </section>
 
 <!-- ============ CHAPTER II ============ -->
-<section class="chapter" data-ch="2" data-label="II — The Humming">
+<section class="chapter" data-ch="2" data-bg="brick-house" data-label="II — The Humming">
   <span class="scrawl" style="top:30%;left:6%;transform:rotate(-12deg)">CAN YOU HEAR HER</span>
   <span class="scrawl" style="top:80%;left:52%">40 DAYS</span>
   <div class="story">
@@ -199,22 +200,22 @@
 </section>
 
 <!-- ============ CHAPTER III ============ -->
-<section class="chapter" data-ch="3" data-label="III — The Count">
+<section class="chapter" data-ch="3" data-bg="door-light" data-label="III — The Count">
   <span class="scrawl" style="top:20%;left:60%;transform:rotate(6deg)">ONE MORE</span>
   <div class="story">
     <p class="ch-num">Chapter III</p>
     <h2 class="ch-title" data-text="The Count">The Count</h2>
-    <p class="line">On the nursery door, someone has scratched marks into the wood.</p>
+    <p class="line" data-still="door-light">On the nursery door, someone has scratched marks into the wood.</p>
     <div class="line door-wood" data-fx="tally"><svg class="tally" id="tally" viewBox="0 0 490 230" aria-label="Tally marks scratched into a door"></svg></div>
     <p class="line">Mira counts them twice. <span class="red">Thirty-nine.</span></p>
     <p class="line">She tells herself they're old. A child's game. Nothing.</p>
     <p class="line big" data-fx="forty">In the morning, there are forty.</p>
-    <p class="line" data-fx="nails">The splinters are still on the floor. Some of them have fingernails in them.</p>
+    <p class="line" data-fx="nails" data-still="skull">The splinters are still on the floor. Some of them have fingernails in them.</p>
   </div>
 </section>
 
 <!-- ============ CHAPTER IV ============ -->
-<section class="chapter" data-ch="4" data-label="IV — The Photographs">
+<section class="chapter" data-ch="4" data-bg="spire" data-label="IV — The Photographs">
   <span class="scrawl" style="top:15%;left:5%">SHE WAS ALWAYS THERE</span>
   <div class="story">
     <p class="ch-num">Chapter IV</p>
@@ -229,26 +230,26 @@
 </section>
 
 <!-- ============ CHAPTER V ============ -->
-<section class="chapter" data-ch="5" data-label="V — The Blackout">
+<section class="chapter" data-ch="5" data-bg="factory-chair" data-label="V — The Blackout">
   <span class="scrawl" style="top:45%;left:55%;transform:rotate(-4deg)">DON'T MOVE</span>
   <div class="story">
     <p class="ch-num">Chapter V</p>
     <h2 class="ch-title" data-text="The Blackout">The Blackout</h2>
     <p class="line">At 3:07 a.m. the storm takes the power.</p>
     <p class="line big" data-fx="blackout">Every light in Hollowmere dies at once.</p>
-    <p class="line" data-fx="silence">The humming stops.</p>
+    <p class="line" data-fx="silence" data-still="factory-chair">The humming stops.</p>
     <p class="line">Mira learns that silence is so much worse.</p>
     <p class="line" data-fx="feet">Somewhere in the dark, bare feet begin to walk. Slowly. <span class="red">Toward the stairs.</span></p>
   </div>
 </section>
 
 <!-- ============ CHAPTER VI ============ -->
-<section class="chapter" data-ch="6" data-label="VI — The Mirror">
+<section class="chapter" data-ch="6" data-bg="cloister" data-label="VI — The Mirror">
   <span class="scrawl" style="top:25%;left:58%">BEHIND YOU</span>
   <div class="story">
     <p class="ch-num">Chapter VI</p>
     <h2 class="ch-title" data-text="The Mirror">The Mirror</h2>
-    <p class="line">When the lights stutter back, the black cloth has slipped from the hallway mirror.</p>
+    <p class="line" data-still="cloister">When the lights stutter back, the black cloth has slipped from the hallway mirror.</p>
     <div class="line mirror-wrap" data-fx="mirror">
       <div class="mirror" id="mirror">
         <svg viewBox="0 0 300 420" aria-hidden="true">
@@ -284,19 +285,19 @@
 </section>
 
 <!-- ============ CHAPTER VII ============ -->
-<section class="chapter" data-ch="7" data-label="VII — The Lullaby">
+<section class="chapter" data-ch="7" data-bg="chapel" data-label="VII — The Lullaby">
   <span class="scrawl" style="top:30%;left:52%;transform:rotate(7deg)">SLEEP NOW</span>
   <span class="scrawl" style="top:78%;left:6%">41</span>
   <div class="story">
     <p class="ch-num">Chapter VII</p>
     <h2 class="ch-title" data-text="The Lullaby">The Lullaby</h2>
-    <div class="line song" data-fx="lullaby">
+    <div class="line song" data-fx="lullaby" data-still="church-night">
       <p><em>Sleep now, little one, close your eyes,</em></p>
       <p><em>the lady in the wall tells no lies.</em></p>
       <p><em>Count the marks upon the door —</em></p>
       <p><em>one more night, then one night more.</em></p>
     </div>
-    <p class="line">Mira was never found. The marks on the nursery door now number <span class="red">forty-one</span>.</p>
+    <p class="line" data-still="hands-house">Mira was never found. The marks on the nursery door now number <span class="red">forty-one</span>.</p>
     <p class="line" data-fx="name">And now, <span class="red" data-name>stranger</span>, you know the song.</p>
     <p class="line big" data-fx="knows">Which means she knows <em>you</em>.</p>
   </div>

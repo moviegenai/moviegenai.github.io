@@ -29,6 +29,7 @@ const CHAPTERS = $$('main .chapter').map(sec => ({
   num: $('.ch-num', sec).textContent,
   title: $('.ch-title', sec).textContent,
   label: sec.dataset.label,
+  bg: sec.dataset.bg,
   beats: $$('.line', sec).map(el => ({
     el,
     fx: el.dataset.fx,
@@ -93,6 +94,7 @@ function enter() {
   gate.classList.add('opening');
   body.classList.remove('locked');
   loadScene();
+  preloadStills();
   setTimeout(() => gate.remove(), 2600);
   run(-1);
 }
@@ -161,6 +163,7 @@ async function titleCard(ch) {
   $('.card-num', cardEl).textContent = ch.num;
   $('.card-title', cardEl).textContent = ch.title;
   $('#hud-ch').textContent = ch.label;
+  cardEl.style.setProperty('--bg', ch.bg ? `url(${new URL(`assets/img/${ch.bg}.jpg`, document.baseURI).href})` : 'none');
   cardEl.classList.add('show');
   audio.boom(undefined, 0.5);
   setTimeout(() => audio.whisper(), 900);
@@ -184,6 +187,7 @@ async function playBeat(b, ci, bi) {
     showSub(b.el.innerHTML, b.big);
     ms = 1900 + plain(b.el).length * 52 + (b.big ? 900 : 0);
   }
+  if (b.el.dataset.still) showStill(b.el.dataset.still, KB[b.el.dataset.still]);
   const fx = b.fx && FX[b.fx] ? FX[b.fx](b.el) : null;
   const spoken = !b.insert || b.fx === 'note' ? narrate(plain(b.el)) : null;
   await hold(ms, spoken);
@@ -196,6 +200,7 @@ async function ident() {
   const num = $('.card-num', cardEl), ttl = $('.card-title', cardEl);
   $('.hero').style.opacity = '0';
   cardEl.classList.add('ident');
+  cardEl.style.setProperty('--bg', 'none');
   num.textContent = ''; ttl.textContent = 'MOVIEGEN AI';
   await hold(2000);
   cardEl.classList.add('show');
@@ -475,7 +480,7 @@ function showStill(key, o = {}) {
   const img = $('img', stillEl);
   stillEl.classList.remove('show');
   stillEl.className = key;
-  img.src = STILLS[key];
+  img.src = STILLS[key] || `assets/img/${key}.jpg`;
   stillEl.style.setProperty('--pos', o.pos || '50% 40%');
   stillEl.style.setProperty('--origin', o.origin || '50% 50%');
   stillEl.style.setProperty('--zoom', o.zoom || 1.3);
@@ -485,6 +490,21 @@ function showStill(key, o = {}) {
   stillEl.classList.add('show');
 }
 function hideStill() { stillEl.classList.remove('show'); }
+// how the camera drifts over each photograph
+const KB = {
+  'rain-path': { pos: '50% 60%', origin: '45% 45%', zoom: 1.35, kb: '20s' },
+  mansion: { pos: '50% 45%', origin: '42% 88%', zoom: 1.4, kb: '18s' },
+  'door-light': { pos: '50% 40%', origin: '75% 25%', zoom: 1.3, kb: '20s' },
+  skull: { pos: '50% 45%', origin: '50% 40%', zoom: 1.6, kb: '10s' },
+  'factory-chair': { pos: '55% 60%', origin: '56% 72%', zoom: 1.45, kb: '24s' },
+  cloister: { pos: '50% 50%', origin: '52% 58%', zoom: 1.6, kb: '24s' },
+  'church-night': { pos: '50% 40%', origin: '75% 20%', zoom: 1.35, kb: '22s' },
+  'hands-house': { pos: '50% 45%', origin: '50% 70%', zoom: 1.4, kb: '16s' },
+};
+// warm the cache so every cut is instant
+function preloadStills() {
+  [...Object.keys(KB), 'lady', 'mira-window', 'brick-house', 'spire', 'chapel', 'forest-house'].forEach(k => { const i = new Image(); i.src = `assets/img/${k}.jpg`; });
+}
 
 const AFTER = { knock: FX.knockAfter, feet: FX.feetAfter, past: FX.pastAfter, knows: FX.knowsAfter };
 
@@ -769,6 +789,7 @@ $('#skip').addEventListener('click', () => {
 function subliminal() {
   if (reduceMotion) return;
   const s = $('#subframe');
+  s.style.backgroundImage = `url(assets/img/${Math.random() < 0.4 ? 'skull' : 'lady'}.jpg)`;
   s.classList.remove('on'); void s.offsetWidth; s.classList.add('on');
   audio.boom(undefined, 0.35);
 }
@@ -940,7 +961,7 @@ function frame(now) {
   // the film's own clock walks the camera forward
   if (!state.paused) state.film += (state.filmTarget - state.film) * Math.min(1, dt * 0.35);
   const inFilm = state.phase === 'film' || state.phase === 'credits' || state.phase === 'end';
-  const dark = state.blackout ? 0.985 : inFilm ? 0.72 : 0.4;
+  const dark = state.blackout ? 0.985 : stillEl.classList.contains('show') ? 0.42 : inFilm ? 0.72 : 0.4;
   state.darkTarget += (dark - state.darkTarget) * Math.min(1, dt * 4);
 
   root.style.setProperty('--fx', state.fx.toFixed(1) + 'px');
